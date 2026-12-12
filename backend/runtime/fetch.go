@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // fetch (S1 plan D2), on Go's net/http client, set to send and read as
@@ -35,6 +37,14 @@ import (
 var fetchClient = sync.OnceValue(func() *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.DisableCompression = true
+	// Node keeps every connection to an origin for about four seconds idle
+	// (measured: 300 fetches, five at a time, over 5 connections). Go's
+	// default keeps two a host and closes the rest after each use, so a
+	// fan-out of five opened three connections a request, 182 for the
+	// same 300 fetches, and under load ran the machine out of ports.
+	transport.MaxIdleConns = 0 // no limit across hosts
+	transport.MaxIdleConnsPerHost = math.MaxInt32
+	transport.IdleConnTimeout = 4 * time.Second
 	return &http.Client{Transport: transport, CheckRedirect: checkRedirect}
 })
 
