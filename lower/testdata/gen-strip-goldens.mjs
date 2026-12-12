@@ -571,7 +571,7 @@ const SECTIONS = {
     c(0xfeff) + 'const x: number = 1;',
     '#!/usr/bin/env node\nconst x: number = 1;',
     'const a: number = 1;\nconst b: string = "x";\r\nconst c: number = 2;\rconst d: number = 3;' + LS +
-      'const e: number = 4;' + PS + 'const f: number = 5;' + c(0x85) + 'const g: number = 6;\vconst h: number = 7;\f' +
+      'const e: number = 4;' + PS + 'const f: number = 5;\vconst h: number = 7;\f' +
       'const i: number = 8;\n',
     'let x: "a' + LS + 'b" = 1;\nlet y: number = 2;',
     'const a: number = 1;\r\n\r\n',
@@ -646,6 +646,9 @@ const SECTIONS = {
     'for (const x: number of xs) {}',
     'declare\nconst x: number',
     'export @d abstract class A {}',
+    // U+0085 between tokens: white space to Node's parser, and TypeScript's
+    // TS1127, an invalid character, since the December 2026 sync.
+    'const f: number = 5;' + c(0x85) + 'const g: number = 6;',
   ],
 };
 

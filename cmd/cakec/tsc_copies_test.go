@@ -14,7 +14,7 @@ import (
 // tscMainSHA256 pins cmd/tsc/main.go, the one file of cmd/tsc that cakec
 // mirrors rather than copies: runMain in main.go is its dispatch plus `build`
 // and cakebear's declarations.
-const tscMainSHA256 = "1ff5702080ef525ef32d97241a17e4f31b8c88c778c6037e577ce976130df7b1"
+const tscMainSHA256 = "202b29f591c09b533fb6f114881c0519f4758e0f4282cda8ace7275390a78a21"
 
 // tscPatch is the one line scripts/copy-tsc-cmd.sh changes in a copy: the
 // language server's filesystem goes through lspFS.

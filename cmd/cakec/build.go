@@ -69,8 +69,11 @@ func runBuild(opts buildOptions, stderr io.Writer) int {
 	}
 
 	host := newReuseHost(compiler.NewCompilerHost(fs, bundled.LibPath(), nil /*extendedConfigCache*/, nil /*trace*/, nil /*contentMapperProject*/))
-	newProgram := func(config *tsoptions.ParsedCommandLine) *compiler.Program {
-		return compiler.NewProgram(compiler.ProgramOptions{
+	ctx := context.Background()
+	// NewProgram fails only when its context is cancelled, and this one
+	// never is, so its error is a failure to report rather than to handle.
+	newProgram := func(config *tsoptions.ParsedCommandLine) (*compiler.Program, error) {
+		return compiler.NewProgram(ctx, compiler.ProgramOptions{
 			Config: config,
 			Host:   host,
 			// SingleThreaded reaches further than --checkers: it also
@@ -78,13 +81,16 @@ func runBuild(opts buildOptions, stderr io.Writer) int {
 			SingleThreaded: singleThreadedTristate(opts),
 		})
 	}
-	program := newProgram(config)
-	if usesTypesNode(program) { // its node:http is the program's, not cakebear's (typesnode.go)
+	program, err := newProgram(config)
+	if err == nil && usesTypesNode(program) { // its node:http is the program's, not cakebear's (typesnode.go)
 		config = withoutNodeHTTP(config)
-		program = newProgram(config)
+		program, err = newProgram(config)
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "cakec: %v\n", err)
+		return exitBadArgs
 	}
 
-	ctx := context.Background()
 	diags := collectDiagnostics(ctx, program, config)
 
 	if code := report(diags, cwd, opts, stderr); code != exitOK {

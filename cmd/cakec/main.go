@@ -20,7 +20,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/signal"
 	"strconv"
 	"strings"
 	"syscall"
@@ -28,6 +27,7 @@ import (
 	"github.com/zobstory/cakebear/internal/core"
 	"github.com/zobstory/cakebear/internal/execute"
 	"github.com/zobstory/cakebear/internal/osutil"
+	"github.com/zobstory/cakebear/internal/pprof"
 )
 
 const usage = `cakec — the cakebear compiler: tsc, plus native builds
@@ -101,19 +101,71 @@ func main() {
 // mirrored here.
 func runMain() int {
 	core.ApplyDebugStackLimit()
+	// A native build takes no part in tsc's signal handling: a signal ends
+	// it at once, as it ends the go build it waits on.
+	if args := osutil.Args()[1:]; len(args) > 0 && args[0] == "build" {
+		return runBuildCommand(args[1:], os.Stdout, os.Stderr)
+	}
+	return runWithSignals(run)
+}
+
+// runWithSignals is cmd/tsc's, verbatim. The first signal requests
+// cancellation and waits for the command's cleanup, including profile
+// flushing. A second signal terminates without waiting.
+func runWithSignals(run func(context.Context) int) int {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	signals := make(chan os.Signal, 2)
+	stopSignals := notifySignals(signals, syscall.SIGINT, syscall.SIGTERM)
+	defer stopSignals()
+
+	done := make(chan int, 1)
+	go func() {
+		done <- run(ctx)
+	}()
+
+	var interrupted os.Signal
+	for {
+		select {
+		case sig := <-signals:
+			if interrupted != nil {
+				osutil.ExitWithSignal(sig)
+			}
+			interrupted = sig
+			cancel()
+		case status := <-done:
+			cancel()
+			stopSignals()
+			if interrupted == nil {
+				// Account for a signal queued as the command finished.
+				select {
+				case sig := <-signals:
+					interrupted = sig
+				default:
+					return status
+				}
+			}
+			osutil.ExitWithSignal(interrupted)
+			return status
+		}
+	}
+}
+
+// run is cmd/tsc's run, but that a project with a "cakebear" block sees
+// cakebear's declarations.
+func run(ctx context.Context) int {
 	args := osutil.Args()[1:]
 	if len(args) > 0 {
 		switch args[0] {
-		case "build":
-			return runBuildCommand(args[1:], os.Stdout, os.Stderr)
 		case "--lsp":
-			return runLSP(args[1:])
+			return runLSP(ctx, args[1:])
 		case "--api":
-			return runAPI(args[1:])
+			return runAPI(ctx, args[1:])
 		}
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
+	// The language server and API take heap profiles on demand, so only the
+	// command line can skip sampling.
+	pprof.DisableMemProfiling()
 	sys := newSystem()
 	if declaresCakebear(args, sys.fs, sys.cwd) {
 		sys.fs = withDeclarations(sys.fs)
