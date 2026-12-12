@@ -7,6 +7,7 @@ import (
 	"github.com/zobstory/cakebear/internal/core"
 	"github.com/zobstory/cakebear/internal/nodebuilder"
 	"github.com/zobstory/cakebear/internal/printer"
+	"github.com/zobstory/cakebear/internal/tspath"
 )
 
 func (b *NodeBuilderImpl) reuseNode(node *ast.Node) *ast.Node {
@@ -219,7 +220,7 @@ func (b *NodeBuilderImpl) finalizeBoundary(bound *recoveryBoundary) bool {
 	return true
 }
 
-func (b *NodeBuilderImpl) tryReuseExistingNodeHelper(existing *ast.TypeNode) *ast.TypeNode {
+func (b *NodeBuilderImpl) tryReuseExistingNodeHelper(existing *ast.Node) *ast.Node {
 	bound := b.createRecoveryBoundary()
 	var transformed *ast.Node
 	v := getExistingNodeTreeVisitor(b, bound) // !!! TODO: Cache visitor and just reset bound+host builder? We try this for a *lot* of nodes.
@@ -270,7 +271,10 @@ func (b *NodeBuilderImpl) getModuleSpecifierOverride(parent *ast.Node, lit *ast.
 func (b *NodeBuilderImpl) rewriteModuleSpecifier(parent *ast.Node, lit *ast.Node) *ast.Node {
 	newName := b.getModuleSpecifierOverride(parent, lit)
 	if len(newName) == 0 {
-		return lit
+		newName = b.rewriteContentMappedModuleSpecifier(tspath.ToModuleSpecifier(lit.Text())).AsString()
+		if newName == lit.Text() {
+			return lit
+		}
 	}
 	res := b.f.NewStringLiteral(newName, ast.TokenFlagsNone)
 	b.e.SetOriginal(res, lit)
@@ -838,7 +842,7 @@ func getExistingNodeTreeVisitor(b *NodeBuilderImpl, bound *recoveryBoundary) *as
 			if ast.IsFunctionLike(node) {
 				sig := b.ch.getSignatureFromDeclaration(node)
 				params = sig.parameters
-				typeParams = sig.typeParameters
+				typeParams = sig.TypeParameters()
 			} else if ast.IsConditionalTypeNode(node) { // !!! TODO: impossible in combination with the scope start check???
 				typeParams = b.ch.getInferTypeParameters(node)
 			} else if ast.IsMappedTypeNode(node) {

@@ -59,7 +59,10 @@ func checkSourceWith(t *testing.T, src string, set func(*core.CompilerOptions)) 
 		fs.CaseSensitivity(),
 	)
 
-	program := compiler.NewProgram(compiler.ProgramOptions{Config: config, Host: host})
+	program, err := compiler.NewProgram(t.Context(), compiler.ProgramOptions{Config: config, Host: host})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, f := range program.GetSourceFiles() {
 		if strings.HasSuffix(string(f.FileName()), "t.ts") {
 			return program, f
@@ -105,7 +108,10 @@ func checkFiles(t *testing.T, files map[string]string) (*compiler.Program, map[s
 		&core.CompilerOptions{Target: core.ScriptTargetESNext, Module: core.ModuleKindESNext, Strict: core.TSTrue, NoEmit: core.TSTrue},
 		append(roots, types.RootFiles()...), nil, tspath.RootedDirectoryPathFromAbsolute(dir), fs.CaseSensitivity(),
 	)
-	program := compiler.NewProgram(compiler.ProgramOptions{Config: config, Host: host})
+	program, err := compiler.NewProgram(t.Context(), compiler.ProgramOptions{Config: config, Host: host})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	diags := append(program.GetSyntacticDiagnostics(t.Context(), nil), program.GetSemanticDiagnostics(t.Context(), nil)...)
 	for _, d := range diags {
