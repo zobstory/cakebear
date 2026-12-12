@@ -1,0 +1,164 @@
+{
+  "DELETE /": {
+    "status": 405,
+    "type": "application/json",
+    "body": "{\"error\":\"DELETE is not allowed\"}\n",
+    "upstream": 0
+  },
+  "GET /": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"service\":\"cakebear fan-out\",\"routes\":[\"/city/:id\",\"/compare?cities=a,b\"]}\n",
+    "upstream": 0
+  },
+  "GET /city/": {
+    "status": 404,
+    "type": "application/json",
+    "body": "{\"error\":\"no city \"}\n",
+    "upstream": 3
+  },
+  "GET /city/%E0": {
+    "status": 400,
+    "type": "application/json",
+    "body": "{\"error\":\"URI malformed\"}\n",
+    "upstream": 0
+  },
+  "GET /city/atlantis": {
+    "status": 404,
+    "type": "application/json",
+    "body": "{\"error\":\"no city atlantis\"}\n",
+    "upstream": 3
+  },
+  "GET /city/faultline": {
+    "status": 502,
+    "type": "application/json",
+    "body": "{\"error\":\"the forecast for faultline answered 500\"}\n",
+    "upstream": 3
+  },
+  "GET /city/glacier": {
+    "status": 504,
+    "type": "application/json",
+    "body": "{\"error\":\"the upstream took too long: The operation was aborted due to timeout\"}\n",
+    "upstream": 3
+  },
+  "GET /city/lima?days=2": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"lima\",\"high\":25.5,\"low\":19,\"forecast\":{\"city\":\"Lima\",\"country\":\"PE\",\"station\":\"SPJC\",\"days\":[{\"day\":\"Mon\",\"high\":24,\"low\":19,\"sky\":\"cloud\"},{\"day\":\"Tue\",\"high\":25.5,\"low\":19.5,\"sky\":\"sun\"}]},\"alerts\":{\"count\":2,\"worst\":3,\"texts\":[\"Coastal fog\",\"High surf: stay off the \\\"Costa Verde\\\"\"]},\"air\":{\"aqi\":88,\"band\":\"moderate\"}}\n",
+    "upstream": 3
+  },
+  "GET /city/oslo": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"oslo\",\"high\":6,\"low\":-5,\"forecast\":{\"city\":\"Oslo\",\"country\":\"NO\",\"station\":\"ENGM\",\"days\":[{\"day\":\"Mon\",\"high\":4,\"low\":-2,\"sky\":\"snow\"},{\"day\":\"Tue\",\"high\":2.5,\"low\":-5,\"sky\":\"clear\"},{\"day\":\"Wed\",\"high\":6,\"low\":0,\"sky\":\"cloud\"}]},\"alerts\":{\"count\":1,\"worst\":2,\"texts\":[\"Ice on roads\"]},\"air\":{\"aqi\":17,\"band\":\"good\"}}\n",
+    "upstream": 3
+  },
+  "GET /city/oslo?days=": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"oslo\",\"high\":6,\"low\":-5,\"forecast\":{\"city\":\"Oslo\",\"country\":\"NO\",\"station\":\"ENGM\",\"days\":[{\"day\":\"Mon\",\"high\":4,\"low\":-2,\"sky\":\"snow\"},{\"day\":\"Tue\",\"high\":2.5,\"low\":-5,\"sky\":\"clear\"},{\"day\":\"Wed\",\"high\":6,\"low\":0,\"sky\":\"cloud\"}]},\"alerts\":{\"count\":1,\"worst\":2,\"texts\":[\"Ice on roads\"]},\"air\":{\"aqi\":17,\"band\":\"good\"}}\n",
+    "upstream": 3
+  },
+  "GET /city/oslo?days=1.5": {
+    "status": 400,
+    "type": "application/json",
+    "body": "{\"error\":\"days must be a whole number from 1 to 4, not \\\"1.5\\\"\"}\n",
+    "upstream": 0
+  },
+  "GET /city/oslo?days=9": {
+    "status": 400,
+    "type": "application/json",
+    "body": "{\"error\":\"days must be a whole number from 1 to 4, not \\\"9\\\"\"}\n",
+    "upstream": 0
+  },
+  "GET /city/oslo?days=abc": {
+    "status": 400,
+    "type": "application/json",
+    "body": "{\"error\":\"days must be a whole number from 1 to 4, not \\\"abc\\\"\"}\n",
+    "upstream": 0
+  },
+  "GET /city/s%C3%A3o%20paulo": {
+    "status": 404,
+    "type": "application/json",
+    "body": "{\"error\":\"no city são paulo\"}\n",
+    "upstream": 3
+  },
+  "GET /city/tromso": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"tromso\",\"high\":0,\"low\":-9,\"forecast\":{\"city\":\"Tromsø\",\"country\":\"NO\",\"station\":\"ENTC\",\"days\":[{\"day\":\"Mon\",\"high\":-3,\"low\":-9,\"sky\":\"snow ❄\"},{\"day\":\"Tue\",\"high\":-1,\"low\":-7.5,\"sky\":\"clear\"},{\"day\":\"Wed\",\"high\":0,\"low\":-6,\"sky\":\"snow ❄\"}]},\"alerts\":{\"count\":0,\"worst\":0,\"texts\":[]},\"air\":null}\n",
+    "upstream": 3
+  },
+  "GET /city/tromso?days=4": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"id\":\"tromso\",\"high\":0,\"low\":-11,\"forecast\":{\"city\":\"Tromsø\",\"country\":\"NO\",\"station\":\"ENTC\",\"days\":[{\"day\":\"Mon\",\"high\":-3,\"low\":-9,\"sky\":\"snow ❄\"},{\"day\":\"Tue\",\"high\":-1,\"low\":-7.5,\"sky\":\"clear\"},{\"day\":\"Wed\",\"high\":0,\"low\":-6,\"sky\":\"snow ❄\"},{\"day\":\"Thu\",\"high\":-4,\"low\":-11,\"sky\":\"clear\"}]},\"alerts\":{\"count\":0,\"worst\":0,\"texts\":[]},\"air\":null}\n",
+    "upstream": 3
+  },
+  "GET /compare": {
+    "status": 400,
+    "type": "application/json",
+    "body": "{\"error\":\"compare takes 2 to 5 cities, not 0\"}\n",
+    "upstream": 0
+  },
+  "GET /compare?cities=atlantis,,lemuria": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"warmest\":null,\"cities\":[],\"unknown\":[\"atlantis\",\"lemuria\"]}\n",
+    "upstream": 2
+  },
+  "GET /compare?cities=lima,glacier": {
+    "status": 504,
+    "type": "application/json",
+    "body": "{\"error\":\"the upstream took too long: The operation was aborted due to timeout\"}\n",
+    "upstream": 2
+  },
+  "GET /compare?cities=oslo": {
+    "status": 400,
+    "type": "application/json",
+    "body": "{\"error\":\"compare takes 2 to 5 cities, not 1\"}\n",
+    "upstream": 0
+  },
+  "GET /compare?cities=oslo,atlantis": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"warmest\":\"Oslo\",\"cities\":[{\"city\":\"Oslo\",\"high\":4,\"low\":-2}],\"unknown\":[\"atlantis\"]}\n",
+    "upstream": 2
+  },
+  "GET /compare?cities=oslo,faultline": {
+    "status": 502,
+    "type": "application/json",
+    "body": "{\"error\":\"the forecast for faultline answered 500\"}\n",
+    "upstream": 2
+  },
+  "GET /compare?cities=oslo,lima,tromso": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"warmest\":\"Lima\",\"cities\":[{\"city\":\"Oslo\",\"high\":4,\"low\":-2},{\"city\":\"Lima\",\"high\":24,\"low\":19},{\"city\":\"Tromsø\",\"high\":-3,\"low\":-9}],\"unknown\":[]}\n",
+    "upstream": 3
+  },
+  "GET /compare?cities=oslo,lima,tromso,oslo,lima": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"warmest\":\"Lima\",\"cities\":[{\"city\":\"Oslo\",\"high\":4,\"low\":-2},{\"city\":\"Lima\",\"high\":24,\"low\":19},{\"city\":\"Tromsø\",\"high\":-3,\"low\":-9},{\"city\":\"Oslo\",\"high\":4,\"low\":-2},{\"city\":\"Lima\",\"high\":24,\"low\":19}],\"unknown\":[]}\n",
+    "upstream": 5
+  },
+  "GET /compare?cities=oslo,lima,tromso,oslo,lima,tromso": {
+    "status": 400,
+    "type": "application/json",
+    "body": "{\"error\":\"compare takes 2 to 5 cities, not 6\"}\n",
+    "upstream": 0
+  },
+  "GET /nope": {
+    "status": 404,
+    "type": "application/json",
+    "body": "{\"error\":\"no route /nope\"}\n",
+    "upstream": 0
+  },
+  "POST /city/oslo": {
+    "status": 405,
+    "type": "application/json",
+    "body": "{\"error\":\"POST is not allowed\"}\n",
+    "upstream": 0
+  }
+}

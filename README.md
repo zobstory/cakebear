@@ -344,6 +344,64 @@ Every module runs once, in the order Node runs them, however many specifiers
 reach it. The race rule follows every re-export and alias to the declaration,
 so a handler reaching a `let` through the barrel is refused as directly.
 
+## Calling other services
+
+[`examples/fanout-server`](examples/fanout-server) is a JSON API that answers
+from other services. `/city/:id` asks an upstream for a city's forecast, its
+alerts and its air quality at once, and `/compare?cities=a,b` asks for two to
+five forecasts. Each call is a `URL` with headers, under one deadline for the
+request:
+
+```ts
+// src/weather.ts
+function get(u: URL, signal: AbortSignal): Promise<Response> {
+  return fetch(u, { headers: { accept: "application/json", "x-api-key": apiKey }, signal: signal });
+}
+
+export async function forecast(city: string, days: number, signal: AbortSignal): Promise<Forecast | null> {
+  const u = endpoint("/v1/forecast", city);
+  u.searchParams.set("days", String(days));
+  const r = await get(u, signal);
+  if (r.status === 404) {
+    return null;
+  }
+  if (!r.ok) {
+    throw new Error(`the forecast for ${city} answered ${r.status}`);
+  }
+  const found: Forecast = await r.json();
+  return found;
+}
+
+// src/routes.ts
+const signal = AbortSignal.timeout(deadlineMs);
+const [f, a, q] = await Promise.all([forecast(id, days, signal), alerts(id, signal), air(id, signal)]);
+```
+
+`await r.json()` into a `Forecast` is a checked cast: a body that doesn't fit
+the type throws a `TypeError` naming where, such as `$.days[0].high is a
+string, where the type Forecast wants a number`. Node erases the type and
+carries on with whatever arrived. Keys the type doesn't name are kept, so the
+reply passes the upstream's `station` on, as under Node.
+
+The example brings its own upstream, a stub in `upstream/`, which cakebear
+compiles too:
+
+```console
+$ cakec build -p examples/fanout-server/upstream && examples/fanout-server/upstream/bin/upstream &
+$ cakec build -p examples/fanout-server && examples/fanout-server/bin/server
+listening on http://localhost:3000
+$ curl 'localhost:3000/compare?cities=oslo,lima,atlantis'
+{"warmest":"Lima","cities":[{"city":"Oslo","high":4,"low":-2},{"city":"Lima","high":24,"low":19}],"unknown":["atlantis"]}
+$ curl -i localhost:3000/city/glacier        # an upstream slower than the deadline
+HTTP/1.1 504 Gateway Timeout
+…
+{"error":"the upstream took too long: The operation was aborted due to timeout"}
+```
+
+`PORT`, `UPSTREAM`, `API_KEY` and `DEADLINE_MS` set it up, read from
+`process.env`. Node runs the same sources (`node src/main.ts`), and
+cakebear's tests hold 27 replies to Node's, from a race-detector build too.
+
 ## Parallel work: `spawn`
 
 `spawn` is Go's `go` for TypeScript. It runs a function on its own goroutine,
@@ -407,23 +465,32 @@ Supported today:
   `export *`, re-exporting an import); default exports and imports; imports
   by any specifier TypeScript resolves to the program's own source (aliases,
   package.json `imports`, workspace links); `import { type T }` and the
-  type-only forms; and import cycles.
+  type-only forms; and import cycles;
+- **talking to services**: `fetch` with a string or a `URL`, headers, a
+  string or form body and `AbortSignal.timeout`; a Response's `status`, `ok`,
+  `headers`, `text()` and `json()`; `Headers`; `JSON.parse`; a JSON value
+  read as an `unknown` by narrowing, or cast into a type, checked (`as T`, or
+  a typed slot); `Promise.all`, also as `const [a, b] = await
+  Promise.all([…])`, `race`, `resolve` and `reject`; `URL` and
+  `URLSearchParams`, on the URL Standard's parser; `process.env`, read-only;
+  and a project with `@types/node`.
 
 Not yet: other
-unions, classes (an Error class of your own too), generics, RegExp, `URL`,
+unions, classes (an Error class of your own too), generics, RegExp,
 `any`, mixed-type `+` (a template literal does it), `var`, loose equality but
 `== null`, imports from anything but `node:http` and the program's own
 modules, `import * as` a module of your own, exporting a `let`, a dynamic
-`import()`, rest parameters, bitwise operators, `.then`, `.catch`, `.finally` and
-`Promise.all`, `JSON.parse`, and the standard library's other globals
-(`Math`, `Date`, `setInterval`, …).
+`import()`, rest parameters, bitwise operators, `.then`, `.catch`, `.finally`,
+`Promise.allSettled`, `AbortController`, request and response bodies as bytes
+or streams, and the standard library's other globals (`Math`, `Date`,
+`setInterval`, …).
 
 Programs are compared against Node for behavioural equivalence, down to
 `console.log(-0)` and `1e-7`, with one deliberate exception: request handlers
 run in parallel, where Node runs them one at a time. Async code within one
 request, or within the main program, keeps Node's order exactly. The compiler refuses
 shared mutable state in a handler, so that difference cannot become a data
-race. [`CLAUDE.md`](CLAUDE.md) lists the other accepted differences, such as log
+race. [`docs/semantics.md`](docs/semantics.md) lists the other accepted differences, such as log
 lines interleaving across requests, response header names being
 canonicalised, and a throw a handler doesn't catch ending only its own
 request, where Node's server would crash.
@@ -437,7 +504,8 @@ maintenance cost is proportional to its diff against upstream, and upstream is
 actively developed.
 
 [`CLAUDE.md`](CLAUDE.md) is the working source of truth: architecture,
-decisions, guardrails, and what phase the project is in.
+decisions, guardrails, and what phase the project is in. [`docs/`](docs/) holds
+the language subset, the semantics decisions and each milestone's history.
 
 ## License
 

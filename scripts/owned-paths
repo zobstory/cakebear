@@ -27,6 +27,7 @@ lower/
 backend/
 types/
 examples/
+docs/
 scripts/
 CLAUDE.md
 README.md

@@ -1,0 +1,427 @@
+# The language subset
+
+What `cakec build` lowers today, and what it refuses by name. Moved out of
+`CLAUDE.md` on 2026-11-18, verbatim. "The accepted differences" are in
+[`semantics.md`](semantics.md), the type extensions in `CLAUDE.md`, and each
+milestone's step-by-step history in [`milestones.md`](milestones.md).
+
+
+`cakec` type-checks all of TypeScript but can only *lower* this much. Anything
+else is refused by `lower/` with a span and the construct's name — the refusal
+is a limit of the current phase, and the diagnostics say so rather than implying
+the user made a mistake.
+
+Supported: `number`, `string`, `boolean`, and cakebear's extensions
+(`i32`, `i64`, `u32`, `u64`, `f32`, `base64`); `const`/`let` with explicit type
+annotations; function declarations with typed parameters and return; arithmetic
+(`+`, `-`, `*`, `/` and `%`, which is `math.Mod`, Node's to the bit);
+string concatenation with `+` when both operands are strings; comparisons;
+`===`/`!==`; `&&`/`||`/`!`; unary minus; `if`/`else`; `while`; `return`;
+`console.log` on one primitive argument; calls to a function by name;
+arrow functions and anonymous function expressions as values, with
+function-typed parameters, variables and results; `import` from `node:http`
+or `http` (named, renamed or namespace), and the members its bundled
+declarations list (`createServer`, `listen`, `setHeader`, `writeHead`, `end`,
+`req.url`, `req.method`). Those lower to host operations and run on the
+runtime's `node:http` (`backend/runtime/http.go`), where each request is handled
+on its own goroutine.
+
+Since M2 (`lower/async.go`):
+- `async` functions and arrows, including an async request handler;
+- `await` of a promise;
+- `Promise<T>` as a type, recognised only when every declaration of it is in a
+  bundled lib;
+- `new Promise((resolve, reject) => …)` with the executor written inline.
+  `resolve` is a plain function: `(value: T) => void`, or `() => void` for
+  `Promise<void>`; `reject`, since M6 step 4, takes any data value as its
+  reason, an unknown;
+- `setTimeout(callback, delay)` and `clearTimeout(id)`, the DOM's, recognised
+  by being declared only in `lib.dom.d.ts`. The callback must be `() => void`,
+  and the id is a `number`;
+- top-level `await`. TypeScript allows it only in an ES module, a file with an
+  import or an export, so an empty `export {}` is accepted, as a no-op;
+- `spawn(fn)`, cakebear's own global (`types/cakebear.d.ts`, so it needs no
+  import). It runs `fn`, a function taking nothing, in a new domain, in
+  parallel with its caller, and returns a promise of its result. An async `fn`
+  runs until its own promise settles. `fn` is held to the race rule below, and
+  the program waits for every spawn before it exits.
+
+Since M3 (`lower/module.go`), across the program's own modules:
+- named imports, renamed or not (`import { a, b as c } from "./x"`), of the
+  functions and `const`s a module declares at its top level;
+- `import "./x"` for its effects alone, and type-only imports and exports,
+  from a package too (`import type { NextRequest } from "next/server"`,
+  `export type { T } from "pkg"`, `export type * from`), since they evaluate
+  nothing; so does an import or export naming types without `type`, which
+  TypeScript's emit drops (see the accepted differences);
+- `import { type T } from "./x"`, which evaluates x, as under Node (M7 step 0);
+- `export function`, `export const` and `export { x }`;
+- since M7 step 1, re-exports: `export { a } from`, renamed, `export * from`,
+  and re-exporting an import, `export { f }` of an imported `f`, each name
+  referring into the module that declares it;
+- since M7 step 3, default exports and imports: `export default` of a
+  function, named or not, of a const's name (the binding itself), and of
+  any other expression (a hidden const, Node's snapshot); `export { x as
+  default }`; and `import d`, `import { default as d }`, `import d, { a }`;
+- import cycles, through re-exports too.
+
+The program is the entry module and everything it imports or re-exports
+from, directly or not, by any specifier the checker resolves to the
+program's own TypeScript source (since M7 step 2: an alias, package.json
+`imports`, a workspace link or a self-reference too). A file nothing
+imports is checked but is no part of it.
+
+Refused by name: a JavaScript module (`./helper.mjs`), a default class (M12), `export =`, `import * as` (except
+`node:http`), `export * as ns from`, re-exporting a default, exporting what
+a module imports from outside the program, exporting a `let`
+(every importer would share a binding that can change), a top-level
+`await` outside the entry module (M3 plan D8), `import { type T }` of a
+package or anything else cakebear doesn't compile (write `import type`), a
+dynamic `import()`, a workspace package typed by its built `.d.ts`,
+TypeScript source under node_modules, and one file reached by two paths.
+
+Since M4 (`lower/loops.go`):
+- `for (init; cond; post)`, with any clause empty. A `let` in the first clause
+  is a binding per iteration, as in JavaScript, and so is a Go 1.22 loop
+  variable, so a closure made in the body keeps its own iteration's value;
+- unlabelled `break` and `continue`;
+- `++`, `--`, `+=`, `-=`, `*=`, `/=` and `%=` on a `number` variable, and `+=` of a
+  `string` onto a `string`, as statements. They lower to `x = x op v`. On an
+  extension type they are refused, so the narrowing stays visible:
+  `n = i32(n + 1)`;
+- `interface` and `type` declarations, which are erased, and since M7 step 5
+  `declare global { … }`, `declare module "x" { … }` and namespaces of types
+  alone, erased too (a namespace with code is refused);
+- a condition (of an `if`, a `while` or a `for`) is a `boolean`, or, since
+  M5 step 7, any value's truthiness.
+
+A function whose end TypeScript knows can't be reached, such as one ending in
+`while (true)`, gets a panic after its last statement: Go's rule for where a
+function may end is narrower (`backend/emit_loops.go`).
+
+Refused by name: labelled statements, a comma expression in a `for` clause,
+`++` or `--` as a value (`f(i++)`), and an update of anything but a
+variable's name or a field of one.
+
+Since M4 step 5 (`lower/object.go`), objects:
+- interfaces and object type aliases whose properties are of types the
+  subset holds (optional ones since M5 step 5), and object literals of them. A type is a
+  **shape**, its fields sorted by name, so `interface Point` and
+  `type Vec = { y: number; x: number }` are one type, and a value flows
+  between them unchanged. A literal takes its slot's shape, from the
+  checker's contextual type.
+- a literal keeps the order it writes its keys in, which is the order Node
+  prints them (`{ y, x }` prints `y` first), and is evaluated in that order;
+- field reads, writes, and `++`, `--` and compound assignment on `name.f`;
+- `===` and `!==` on objects, which compare identity, as in JavaScript;
+- `console.log` of several values, objects included, printed through the
+  runtime's port of `util.inspect`. A string first, before other values, must
+  be a literal with no `%`: Node would treat it as a format.
+
+Flows are exact (M4 plan D5): a value of one shape can't fill a slot of
+another, even where TypeScript allows an object with more fields. Refused by
+name: index signatures and `Record`, unions (but for
+M5's maybes) and intersections, classes, methods and accessors, computed, numeric and
+integer-like keys, `__proto__`, spread (but for M5's conditional spread),
+and `console.log` of a value holding a function (a Go
+func has no name to print).
+
+Since M4 step 6 (`lower/array.go`), arrays:
+- `T[]` and `readonly T[]` of any type the subset holds, and array literals.
+  A literal's element type is its slot's, so `[]` is typed by where it goes.
+- `xs[i]` read and written, `xs.length`, `xs.length = n` to shrink,
+  `xs.push(a, …)`, and `xs.pop()` as a statement. `++`, `--` and compound
+  assignment on `xs[i]`, with a name or a number for `i`, and on
+  `xs.length`;
+- `for (const x of xs)` and `let`, over an array: evaluated once, its length
+  read every iteration, so it visits what the loop pushes (D13), with a
+  binding per iteration;
+- `===` and `!==`, identity, and arrays in objects, objects in arrays, and
+  arrays of arrays.
+
+Refused by name: tuples, holes, spread, a member a program adds to `Array`, an
+element access on anything but an array, an index that isn't a number, and
+`for…of` over a string, with `await`, with an array pattern, or over an
+existing variable.
+
+Since M4 step 7 (`lower/array_methods.go`), the array methods: `map`,
+`filter`, `join`, `includes`, `indexOf`, `slice`, `sort(compare)`, `some`,
+`every`, `forEach`, `reduce(fn, initial)` and `findIndex`. A callback may be
+written in place or named. A named function taking fewer parameters than its
+slot passes is adapted to it, here and wherever a function flows
+(`lower/adapt.go`). Since M5 step 6, `find`, `findLast`, `at`, and `pop()`
+and `shift()` as values, too. Refused by name: every other `Array` member,
+`sort()` with no
+comparator, `reduce()` with no initial value, a `thisArg`, `fromIndex`, a
+callback testing truthiness, `map` returning nothing, `includes` or
+`indexOf` over functions, and `join` over functions, promises, host values
+or objects with their own `toString` or `valueOf`.
+
+Since M4 step 8 (`lower/destructure.go`):
+- shorthand properties, `{ x }`;
+- object destructuring: `const { a, b: renamed, c: { d } } = value`, and
+  `let`, in a declaration, a parameter (`({ x, y }: Point) => …`), a
+  `for…of` loop's variable, and a `for` loop's first clause. The value is
+  evaluated once, and each name reads its field from it.
+
+Refused by name: array destructuring, rest elements, computed keys, destructuring assignment (`({ a } = o)`), and destructuring anything
+but an object (a string, an array, a `node:http` value: read `req.url`
+instead).
+
+Since M4 step 9 (`lower/json.go`), `JSON.stringify(value)` and
+`JSON.stringify(value, null, space)`, byte for byte as Node writes it:
+objects in their literal's key order, `-0` as `0`, NaN and the infinities as
+`null`, and a space as a number of spaces (at most 10) or a string's first
+10 characters. V8 has a quirk of its own, matched too: a number strictly
+between 0 and 1 gives lines and `": "` with no indent, where the
+specification says compact. `JSON` is recognised as the global TypeScript's libs declare,
+so a program's own `JSON` is an ordinary binding.
+
+Refused by name: a replacer (`null` or `undefined` in its place is how a call
+reaches the space), `JSON.parse` but into an unknown (it returns `any`,
+which cakebear doesn't lower; S1 step 2 lowers it there), JSON's other
+members, and
+serialising a function, a promise or a host value, or an object or array
+holding one: Node leaves the first out, or gives `undefined` for one alone,
+and serialises the others as objects of its own.
+
+Since M4 step 10 (`lower/frozen.go`), **frozen consts**: a `const` whose type
+is readonly all the way down (`readonly` properties, `readonly T[]` or
+`ReadonlyArray<T>`, `Readonly<T>`, of primitives or more of the same) and
+whose initialiser builds every object and array it holds from literals, or
+other frozen consts, may be read by a request handler or a spawned function.
+A name destructured from one is frozen too. A refusal for a const that isn't
+says why, such as ``property `path` isn't readonly``.
+
+Refused by name, since step 10: **a readonly value where a mutable one is
+wanted**, which TypeScript allows for properties (`const m: Route = frozen`,
+where `Route` has `path` and the frozen value's type `readonly path`), in a
+variable, an argument, a result, a field, an element, or a callback's
+parameter. It is the one way a mutable alias of a frozen const could be
+made. The other way round, mutable into readonly, is fine.
+
+Since the M4 strings step (`lower/strings.go`, `lower/numbers.go`; plan
+`m4-strings-plan.md`, its scope ranked by a measurement of wx-next):
+- template literals, `` `a${x}b` ``, whose substitutions are strings,
+  numbers, booleans or extension types, converted as JavaScript's ToString
+  converts them;
+- `String(x)`, `x.toString()` and `n.toFixed(digits)`, with JavaScript's
+  rounding, a tie up (`(2.5).toFixed(0)` is `"3"`, where Go's `FormatFloat`
+  gives `"2"`);
+- a string's `length`, `charAt`, `charCodeAt`, `includes`, `startsWith`,
+  `endsWith`, `indexOf`, `lastIndexOf`, `slice`, `substring`, `split` with
+  a string separator, `replace` and `replaceAll` with a string pattern and
+  replacement (`$&` and the rest expanded), `toLowerCase` and `toUpperCase`
+  (full case mapping: `"ß"` → `"SS"`), `trim`, `trimStart`, `trimEnd`
+  (JavaScript's whitespace, not Go's), `padStart`, `padEnd` and `repeat`.
+  Every index and length is in UTF-16 code units, through the runtime;
+- `Number(s)`, `parseInt`, `parseFloat`, `Number.isFinite`, `Number.isNaN`,
+  `Number.isInteger`, `isNaN` and `isFinite` of a number, and
+  `encodeURIComponent` and `decodeURIComponent`;
+- `<`, `>`, `<=` and `>=` on strings compare in UTF-16 order, and `+` on two
+  strings joins a surrogate pair split between them, as JavaScript's UTF-16
+  strings do. Both are through the runtime (`StrCompare`, `StrConcat`).
+
+The globals are recognised by where their value is declared, in TypeScript's
+libs, so a program's own `String` or `parseInt` is an ordinary binding. Every
+member the libs give a string is lowered or refused by name, and a test
+fails when they gain one.
+
+Refused by name: anything taking a RegExp, and `match`, `matchAll` and
+`search` (RegExp is a step of its own: in 12% of wx-next's files, and
+`match` returns `null`, M5's); a function replacement; `localeCompare`
+(ICU collation) and the `toLocale*` forms; `normalize`; `toString(radix)`; `toPrecision`; a template, `String()` or
+`Number()` of anything but a primitive; and `+` between a string and
+anything else (measured at 10 uses in wx-next: write a template literal).
+
+Since M5 step 3 (`lower/maybe.go`), null, undefined and the values that
+may be either, a **maybe** (`cakebearrt.Maybe[T]`):
+- `T | undefined`, `T | null` and `T | null | undefined` of any type the
+  subset holds, as variables, parameters, results, fields and elements, with
+  `null` and `undefined` themselves where one is wanted, and a `let` of one
+  declared with no value;
+- a union of literals of one type, such as `"get" | "post"`, which is that
+  type;
+- narrowing, of a binding or a field, wherever the checker narrows, by
+  `=== undefined`, `!== null`, `== null` and the rest;
+- `===` and `!==` between a maybe and a value or another maybe, and
+  `== null` and `!= null`, the only loose equality;
+- printing, templates, `String()` and `JSON.stringify`, objects and arrays
+  holding maybes included, as Node writes them;
+- `push`, `includes`, `indexOf` and the callback methods over arrays of
+  them.
+
+Since M5 step 4 (`lower/cond.go`), the conditional expressions:
+- `c ? a : b`, with a boolean condition, its branches in any slot;
+- `x ?? d`, chained too, d evaluated only when x is null or undefined;
+- optional chains, `a?.b.c`, through fields, elements, `length` and the
+  string and array methods, and `a?.b?.c`;
+- `x!`;
+- `x ??= d` as a statement, on a name, a field of one or an element of one.
+
+Since M5 step 5 (`lower/optional.go`), optional properties: `p?: T` in
+interfaces and type aliases, `Partial<T>`, literals leaving them out, reads,
+writes, `??=` and the compound assignments, `delete o.p` as a statement, and
+`"p" in o` for a key written as a string naming one of o's properties.
+
+Since M5 step 6, the members that may be undefined: `find`, `findLast` and
+`at` on arrays, `pop()` and `shift()` as values and statements, a string's
+`at`, `codePointAt` and `s[i]`, and `xs[i]` undefined past the end where the
+checker types it so (`noUncheckedIndexedAccess`) or the array holds maybes.
+
+Since M5 step 7 (`lower/truthy.go`, `lower/spread.go`), truthiness: any
+value as a condition and under `!`, `||` and `&&` on values that aren't
+booleans, `filter(Boolean)` and Boolean as any callback, and conditional
+spread of object literals, `...(c && { k: v })` and `...(c ? { … } : { … })`.
+Refused by name: a callback testing its result's truthiness,
+`xs.filter((x) => x)` (write `!!x`, or pass Boolean), any other spread, a
+key a spread and the literal both set, more than 4 conditional spreads in
+one literal, and a spread whose test TypeScript knows always holds.
+
+Since M5 step 7b (`lower/params.go`), optional and default parameters of
+functions and arrows, a call leaving them out, and defaults in destructuring
+patterns. Refused by name: rest parameters, and a function with optional
+parameters where a slot passes required ones (`xs.map((x, i?) => …)`).
+
+Since M5 step 8, a `let` of any type declared with no value (a maybe is
+undefined until assigned, anything else Go's zero), but for a `for` loop's
+first clause.
+
+Since M6 step 3 (`lower/errors.go`), errors:
+- `throw` of a value holding only data, and `try`/`catch`/`finally`, with
+  `catch {}` and every way out of each block;
+- `Error` and its built-in kinds (`TypeError`, `RangeError`, `URIError`,
+  `SyntaxError`, `ReferenceError`, `EvalError`), recognised by their
+  declarations in TypeScript's libs, as values and types (`Error | null`
+  too): `new K(message)`, `K(message)`, `.message`, `.name`, `.stack`,
+  `.cause`, `.toString()`, `String()`, templates, printing and
+  `JSON.stringify`;
+- `unknown`, which a catch binds, as a type everywhere (an optional
+  property or parameter, and an `unknown[]`, which reads undefined past its
+  end), narrowed by `instanceof` a kind, `typeof v === "tag"` (and `!==`,
+  `==`, `!=`), `===` and `== null`, and truthiness, tested by `??` and
+  `??=`, and converted, printed, joined and serialised as what it holds;
+  since step 7, reached by an optional chain, and filling an unknown's
+  field by a shorthand;
+- since step 7, `typeof v === "tag"` of any value holding only data, a maybe
+  too, tested on it boxed, as an unknown holds it;
+- `e?.message` and the rest through an `Error | null`, and `String()` and
+  templates of one;
+- a function returning `never`, which is void, and `return fail()` of one;
+- since step 6, `console.info` and `console.debug`, which write where
+  `console.log` does, and `console.error` and `console.warn`, which write
+  to stderr, each printing as `console.log` prints.
+
+Refused by name: throwing a function, a promise or a host value, or
+anything holding one (a catch would print it); a destructured catch
+binding, and one typed `any`; `any` itself; Error's options (a cause); a
+message that may be undefined; `instanceof` anything but an Error kind, and
+on anything but an unknown, an Error or a maybe of one; `typeof` of a
+function, a promise or a host value, or compared with anything but a string
+literal; `in`, destructuring or a read on an unknown narrowed to an object,
+and an unknown narrowed to an array; a function, a promise or a host value
+as an unknown; `JSON.stringify` of a
+bare unknown, which may be undefined; a callback returning nothing where
+`() => unknown` is wanted; `console.log` with an unknown first among
+several arguments; an array of another type where an `unknown[]` is wanted;
+`||` and `&&` on an unknown as a value, which TypeScript types `{} | …`;
+`typeof` as a value; assigning an Error's `message` or `name`; a call
+returning never as the default of `??` or a branch of `?:`; and a request
+handler or a spawned function using an unknown created outside it, which
+may hold an object that can change.
+
+Refused by name: other unions, a type that is only null or undefined, an
+optional call `f?.()` (calling a function that may be empty), `??=` as a
+value, `||=` and `&&=` (truthiness, step 7), `delete` as a value or of
+anything but an object's property, `in` with a key not written as a string
+or not one of the object's properties, `join` and `sort` over maybes, a `filter` that narrows its elements' type, calling a function
+that may be null or undefined, `===` on maybes of functions,
+`JSON.stringify` of a value that may be undefined or with a space that may
+be, and a request handler reading a const maybe of a function.
+
+Names TypeScript allows and Go doesn't are escaped (`backend/mangle.go`):
+`$`, combining marks (an `é` written as `e` and U+0301), the joiners U+200C
+and U+200D, and letter-numbers such as `Ⅻ`. A name holding any of them
+becomes `ts_x_` and the name with `_` doubled, `$` as `_D`, and anything else
+as `_u` and its hex code point, closed by `_`: `$count` is `ts_x__Dcount`.
+The escape reads back to exactly one name, so two names never meet. Before,
+each reached `go build` and failed there.
+
+Not yet: mixed-type `+`, RegExp, `var`, loose equality, classes,
+generics, imports from anything but `node:http` and the program's own
+modules, `for…in`, `do…while`, `switch`, bitwise operators, `**` (it waits
+for `Math`, since Go's `math.Pow` differs from V8's in the last bit);
+calling anything but a name or a `node:http` member (`f()()`); named function
+expressions; rest parameters; overloaded or
+generic function types; `===` or `console.log` on a function, a host value or
+a promise; the standard library's other globals (`NaN`, `Math`,
+`setInterval`, …), which lowering refuses by name because only TypeScript's
+libs declare them. A program's own function of the same name is unaffected.
+
+Not yet, from M2, each refused by name:
+- an async `return p` of a promise inside a try (S1 step 4);
+- `.then`, `.catch`, `.finally`, `Promise.allSettled` and `Promise.any`
+  (`all`, `race`, `resolve` and `reject` since S1 step 4);
+- an async executor;
+- a string timer handler, extra timer arguments, or a missing delay;
+- a request handler that reaches a promise declared outside it (the race
+  rule, below).
+
+**Host members** are recognised by where their symbol is declared, never by
+name and never by the receiver's type. A user's own `createServer` or `end` is
+an ordinary function, and a member a program adds to `ServerResponse` through
+module augmentation is refused: the receiver's type merges across files, but
+the added member has nothing behind it at runtime. The tables in `lower/host.go`
+must list exactly what `types/node-http.d.ts` declares, and a test fails when
+they drift apart.
+
+**Closures** lower to Go function literals, and Go closures capture by
+reference exactly as JavaScript's do, so a captured `let` is read when the
+closure runs. A literal takes the signature its slot expects rather than its
+own: TypeScript accepts `() => 5` where `() => void` is wanted, and a callback
+that declares fewer parameters than its type passes, but Go function types must
+match exactly, so lowering pads the parameters and drops the returned value.
+Each literal records what it captures and whether that binding is mutable,
+which the handler race rule (M1 step 8) builds on.
+
+**Evaluation order** (`backend/order.go`). JavaScript evaluates operands left
+to right, reads included, so in `a + f()` with `f` changing `a`, `a` is read
+first. Go orders an expression's calls but not its plain reads against them,
+and gc reads after the calls: `a + f()` gave `f`'s new `a`, silently, until M3
+closed. Now, in an expression with a call below its root, a read of a binding
+that some code writes to (`ir.Ident.Stable` false) goes through a generated
+identity function, `ts_read(a)`, and Go's left-to-right order of calls puts it
+where JavaScript reads it. A binding nothing writes after its declaration
+needs nothing, which keeps the generated Go readable. `TestEvaluationOrderMatchesNode`
+holds eight such expressions to Node's output.
+
+**Top-level variables** are declared at Go package level and assigned in `main`
+at their place in the source, so top-level functions can use them and side
+effects keep their order (a package-level initialiser would run before any of
+`main`). One difference from JavaScript: reading one before its declaration has
+run, from a function called earlier, gives Go's zero value where JavaScript
+throws a `ReferenceError`.
+
+**Modules** (M3, `backend/emit_program.go`) all go into one Go package. A Go
+package per module fails: Go forbids the import cycles ES allows.
+- Each module's top-level names are prefixed `ts_m<i>_`, with its index in
+  `ir.Program.Modules`, which lowering sorts by file. That keeps two modules'
+  `helper`s apart, and `ts_` is the namespace `mangle` keeps for itself, so a
+  prefixed name never meets a local's. A program of one module has no
+  prefixes, and its Go is what it always was.
+- Each module but the entry has its top-level code in `ts_m<i>_init`. `main`
+  calls them in `ir.Program.EvaluationOrder`, then runs the entry's own:
+  depth first from the entry, each module after what it imports or
+  re-exports from, in source order (its module requests, M7 R8), with a
+  module already on the way not entered again, which settles a cycle. That
+  is an ES module graph's order, checked against Node 24.18.
+- An import evaluates its module whether or not what it names is used, as
+  under Node, and so does `import { type T }`, whose every name says `type`:
+  Node strips it to `import {} from`, a module request (M7 R7). `import type`
+  and `export type { … } from` are erased and bring in nothing, and so is an
+  import or export naming types without `type`, as in TypeScript's emit
+  (Node refuses one: a type has no export to bind). A module that only types
+  reach never runs.
+- Reading another module's binding across a cycle, before that module has
+  run, gives Go's zero value where JavaScript throws a `ReferenceError`. It's
+  the same difference as for a top-level variable read early.
