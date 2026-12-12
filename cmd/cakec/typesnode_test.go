@@ -258,8 +258,14 @@ func TestReuseHostParsesEachFileOnce(t *testing.T) {
 	}
 	counting := &countingHost{CompilerHost: compiler.NewCompilerHost(fs, bundled.LibPath(), nil, nil, nil), parses: map[tspath.RootedFilePath]int{}}
 	host := newReuseHost(counting)
-	first := compiler.NewProgram(compiler.ProgramOptions{Config: config, Host: host})
-	second := compiler.NewProgram(compiler.ProgramOptions{Config: withoutNodeHTTP(config), Host: host})
+	first, err := compiler.NewProgram(t.Context(), compiler.ProgramOptions{Config: config, Host: host})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := compiler.NewProgram(t.Context(), compiler.ProgramOptions{Config: withoutNodeHTTP(config), Host: host})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, n := range counting.parses {
 		if n != 1 {
 			t.Errorf("%s parsed %d times, want once", name, n)

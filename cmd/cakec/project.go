@@ -85,7 +85,7 @@ func loadProject(path string, opts buildOptions, fs vfs.FS, cwd string) (*projec
 		fromCommandLine.Checkers = &opts.checkers
 	}
 	name := tspath.RootedFilePathFromAbsolute(tspath.NormalizePath(path))
-	config, diags := tsoptions.GetParsedCommandLineOfConfigFile(name, fromCommandLine, nil, fs, nil)
+	config, diags := tsoptions.GetParsedCommandLineOfConfigFile(name, fromCommandLine, nil, tsoptions.NewDefaultParseConfigHost(fs), nil)
 	if len(diags) > 0 {
 		return nil, diags, nil
 	}
