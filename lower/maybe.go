@@ -18,7 +18,20 @@ import (
 // `"a" | "b"` is a string and `true | false` a boolean (D10). Anything else is
 // refused: unions of objects, or of a number and a string, wait for a later
 // milestone (D1).
+//
+// A union that refers to itself, `type J = string | J[]`, has no end to map:
+// it is refused where it comes round again, which without the check
+// overflowed the stack, past every catch.
 func (l *lowerer) unionType(t *checker.Type) ir.Type {
+	if l.p.unions[t] {
+		l.because("a union that refers to itself, " + l.checker.TypeToString(t) + ", is not supported yet")
+		return ir.Invalid
+	}
+	if l.p.unions == nil {
+		l.p.unions = map[*checker.Type]bool{}
+	}
+	l.p.unions[t] = true
+	defer delete(l.p.unions, t)
 	return l.unionOf(t.Types())
 }
 

@@ -36,6 +36,9 @@ type program struct {
 	objects   map[*checker.Type]objectResult
 	objectLog []*checker.Type
 	pending   map[*checker.Type]*ir.Shape
+	// unions is the unions being mapped, to refuse one that refers to
+	// itself (maybe.go).
+	unions map[*checker.Type]bool
 	// frozen keeps, per const declaration, why it isn't frozen, or "" when
 	// it is (frozen.go).
 	frozen map[*ast.Node]string
