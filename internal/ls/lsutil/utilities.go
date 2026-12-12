@@ -8,6 +8,7 @@ import (
 	"github.com/zobstory/cakebear/internal/astnav"
 	"github.com/zobstory/cakebear/internal/compiler"
 	"github.com/zobstory/cakebear/internal/core"
+	"github.com/zobstory/cakebear/internal/printer"
 	"github.com/zobstory/cakebear/internal/scanner"
 	"github.com/zobstory/cakebear/internal/tspath"
 )
@@ -86,6 +87,37 @@ func ShouldUseUriStyleNodeCoreModules(file *ast.SourceFile, program *compiler.Pr
 	}
 
 	return program.UsesUriStyleNodeCoreModules()
+}
+
+// EscapeString escapes s for the contents of a string literal delimited by
+// quoteChar. It also escapes comment terminators, so the literal is safe to
+// write anywhere, including in a JSDoc comment.
+func EscapeString(s string, quoteChar printer.QuoteChar) string {
+	return strings.ReplaceAll(printer.EscapeString(s, quoteChar), "*/", `*\/`)
+}
+
+// QuoteString returns s as a string literal delimited by quoteChar.
+func QuoteString(s string, quoteChar printer.QuoteChar) string {
+	return string(quoteChar) + EscapeString(s, quoteChar) + string(quoteChar)
+}
+
+// QuoteCharOfLiteral returns the quote character delimiting a string literal
+// or a template literal without substitutions.
+func QuoteCharOfLiteral(node *ast.StringLiteralLike) printer.QuoteChar {
+	if node.Kind == ast.KindNoSubstitutionTemplateLiteral {
+		return printer.QuoteCharBacktick
+	}
+	if node.AsStringLiteral().TokenFlags&ast.TokenFlagsSingleQuote != 0 {
+		return printer.QuoteCharSingleQuote
+	}
+	return printer.QuoteCharDoubleQuote
+}
+
+func (q QuotePreference) QuoteChar() printer.QuoteChar {
+	if q == QuotePreferenceSingle {
+		return printer.QuoteCharSingleQuote
+	}
+	return printer.QuoteCharDoubleQuote
 }
 
 func QuotePreferenceFromString(str *ast.StringLiteral) QuotePreference {

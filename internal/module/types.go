@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/zobstory/cakebear/internal/ast"
+	"github.com/zobstory/cakebear/internal/contentmapper"
 	"github.com/zobstory/cakebear/internal/core"
 	"github.com/zobstory/cakebear/internal/tspath"
 	"github.com/zobstory/cakebear/internal/vfs"
@@ -46,6 +47,8 @@ type ModeAwareCacheKey struct {
 type ResolvedProjectReference interface {
 	ConfigName() tspath.RootedFilePath
 	CompilerOptions() *core.CompilerOptions
+	ContentMapperExtensions() []string
+	ContentMapperFileMatcher() *contentmapper.FileMatcher
 }
 
 type NodeResolutionFeatures int32
@@ -96,6 +99,9 @@ type ResolvedModule struct {
 	IsCustomResolution           bool
 	PackageId                    PackageId
 	AlternateResult              tspath.RootedFilePath
+	// UnclaimedContentMapperFile is a file found during a failed resolution that was skipped
+	// because its content mapper extension is outside every mapper's include.
+	UnclaimedContentMapperFile tspath.RootedFilePath
 }
 
 func (r *ResolvedModule) IsResolved() bool {

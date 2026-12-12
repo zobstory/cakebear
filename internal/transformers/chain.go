@@ -5,6 +5,7 @@ import (
 	"github.com/zobstory/cakebear/internal/binder"
 	"github.com/zobstory/cakebear/internal/core"
 	"github.com/zobstory/cakebear/internal/printer"
+	"github.com/zobstory/cakebear/internal/tspath"
 )
 
 type chainedTransformer struct {
@@ -24,11 +25,14 @@ func (ch *chainedTransformer) visit(node *ast.Node) *ast.Node {
 }
 
 type TransformOptions struct {
-	Context                   *printer.EmitContext
-	CompilerOptions           *core.CompilerOptions
-	Resolver                  binder.ReferenceResolver
-	EmitResolver              printer.EmitResolver
-	GetEmitModuleFormatOfFile func(file ast.HasFileName) core.ModuleKind
+	Context                           *printer.EmitContext
+	CompilerOptions                   *core.CompilerOptions
+	Resolver                          binder.ReferenceResolver
+	EmitResolver                      printer.EmitResolver
+	GetEmitModuleFormatOfFile         func(file ast.HasFileName) core.ModuleKind
+	ContentMapperExtensionRewrites    []tspath.ExtensionRewrite
+	ContentMapperExtensionForFileName func(tspath.RootedFilePath) string
+	CaseSensitivity                   tspath.CaseSensitivity
 }
 
 type TransformerFactory = func(opt *TransformOptions) *Transformer
