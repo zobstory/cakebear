@@ -16,6 +16,16 @@ var hostTypes = map[string]ir.HostType{
 	"ServerResponse":  ir.HostServerResponse,
 }
 
+// nodeHTTPType reports whether t is one of node:http's host types.
+func nodeHTTPType(t ir.Type) bool {
+	for _, h := range hostTypes {
+		if t == ir.HostOf(h) {
+			return true
+		}
+	}
+	return false
+}
+
 // hostMember names something declared in the bundled node:http: the declaring
 // interface ("" for a module-level function) and the member's own name.
 type hostMember struct{ iface, name string }
@@ -147,6 +157,11 @@ func (l *lowerer) hostCall(n *ast.Node, c *ast.CallExpression) (out ir.Expr, han
 			switch rt := l.typeOf(recv); {
 			case rt == ir.HostOf(ir.HostTimeout):
 				l.failf(n, "%s.%s is not supported yet: a Timeout is only for clearTimeout", rt, name.Text())
+				return nil, true
+			case rt.Kind == ir.KindHost && !nodeHTTPType(rt):
+				// A URLSearchParams' or a Headers' member declared where
+				// lowering doesn't recognise it: no member of node:http's.
+				l.failf(n, "%s.%s is not supported yet", rt, name.Text())
 				return nil, true
 			case rt.Kind == ir.KindHost:
 				l.failf(n, "%s.%s is not part of cakebear's node:http", rt, name.Text())

@@ -13,6 +13,7 @@ func TestPromiseRefusals(t *testing.T) {
 	const fns = "async function n(): Promise<number> {\n  return 1;\n}\nasync function s(): Promise<string> {\n  return \"s\";\n}\n"
 	for _, tt := range []struct{ name, src, want string }{
 		{"allSettled", "Promise.allSettled([n()]);\n", "Promise.allSettled is not supported yet"},
+		{"rejecting with what lowering refuses", "function f(): Promise<number> {\n  return Promise.reject(Math.random());\n}\n", "only calls to a function by name are supported yet"},
 		{"any", "const p = Promise.any([n()]);\n", "Promise.any is not supported yet"},
 		{"then", "n().then((v) => {});\n", "promise methods such as .then are not supported yet"},
 		{"catch", "n().catch(() => {});\n", "promise methods such as .catch are not supported yet"},

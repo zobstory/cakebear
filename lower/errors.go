@@ -351,6 +351,9 @@ func awaited(n *ast.Node) bool {
 
 // box is v, the value of n, as an unknown holds it, whatever n's slot.
 func (l *lowerer) box(n *ast.Node, v ir.Expr) ir.Expr {
+	if v == nil {
+		return nil // refused where it was lowered
+	}
 	if v.ExprType() == ir.Unknown {
 		return v
 	}
