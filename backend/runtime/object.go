@@ -62,6 +62,11 @@ var layoutsMu sync.Mutex
 // Has reports whether an object of this table has field: `"p" in o`.
 func (l *Layout) Has(field int) bool { return slices.Contains(l.fields, field) }
 
+// Fields is the shape field each of the table's keys names, in the keys'
+// order: what a spread of an object of this table copies, and in what order
+// (S2 plan D10). It is the table's own, and not to be changed.
+func (l *Layout) Fields() []int { return l.fields }
+
 // With is the table of an object of this one after `o.p = v`, where field
 // is p's and key its name: this one when it has p already, and otherwise
 // this one with p appended, which is where Node puts a property assigned

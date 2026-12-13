@@ -46,6 +46,17 @@ func Unserializable(t Type, seen map[*Shape]bool) string { return unserializable
 // (S1 plan D6, R24, R25): host values, so no data.
 func JSONUnserializable(t Type) string { return unserializable(t, nil, true) }
 
+// holdsFunc reports whether t is a function, or a maybe of one: what
+// JSON.stringify takes for undefined in an object or an array, where alone
+// it would return undefined (S2 plan D9, R25).
+func holdsFunc(t Type) bool {
+	if t.Kind == KindMaybe && t.Elem != nil {
+		t = *t.Elem
+	}
+	return t.Kind == KindFunc
+}
+
+// unserializable is Unserializable, or, with urls set, JSONUnserializable.
 func unserializable(t Type, seen map[*Shape]bool, urls bool) string {
 	switch t.Kind {
 	case KindInvalid:
@@ -67,6 +78,9 @@ func unserializable(t Type, seen map[*Shape]bool, urls bool) string {
 	case KindArray, KindMaybe, KindDict:
 		// A Maybe's null is written as null, and its undefined as nothing at
 		// all (a property) or null (an element), as JSON.stringify does.
+		if urls && t.Kind != KindMaybe && t.Elem != nil && holdsFunc(*t.Elem) {
+			return "" // a dictionary's value is left out, an element written null
+		}
 		if t.Elem != nil {
 			return unserializable(*t.Elem, seen, urls)
 		}
@@ -79,6 +93,9 @@ func unserializable(t Type, seen map[*Shape]bool, urls bool) string {
 		}
 		seen[t.Shape] = true
 		for _, f := range t.Shape.Fields {
+			if urls && holdsFunc(f.Type) {
+				continue // a property JSON.stringify leaves out
+			}
 			if what := unserializable(f.Type, seen, urls); what != "" {
 				return what
 			}

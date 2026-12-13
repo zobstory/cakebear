@@ -82,6 +82,14 @@ func (d *Dict[V]) With(key string, v V) *Dict[V] {
 	return d
 }
 
+// Spread is a literal's `...src`: each of src's keys and its value, in V8's
+// order, as With sets one, so a key d has keeps its place and takes src's
+// value (R13). It returns d, as With does.
+func (d *Dict[V]) Spread(src *Dict[V]) *Dict[V] {
+	src.Each(d.set)
+	return d
+}
+
 func (d *Dict[V]) find(key string) (int32, bool) {
 	if d.pos != nil {
 		i, ok := d.pos[key]

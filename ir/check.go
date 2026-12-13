@@ -153,6 +153,10 @@ func (p *Program) checkNode(node any) error {
 		return checkDictNode(n) // dict.go
 	case *Widen, *Narrow, *UnionGet, *UnionHas:
 		return checkUnion(n.(Expr)) // union.go
+	case *CallValue:
+		return checkCallValue(n) // callvalue.go
+	case *Spread:
+		return checkSpread(n) // spread.go
 	case *Entries:
 		return checkEntries(n.Dict.ExprType(), n.Typ) // tuple.go
 	case *FromEntries:

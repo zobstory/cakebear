@@ -328,6 +328,97 @@ D11, D18):
   and two more cases in `ir`'s `TestValidateChecksUnions`. 26 mutations,
   one per run, each turned its own assertion red.
 
+Step 6, functions in properties and object spread, is done (D9, D10, D18):
+- **A call of a function value** is `ir.CallValue` (`lower/callvalue.go`,
+  `backend/emit_spread.go`): any callee that isn't a name, a property's,
+  a dictionary's, an element's, a call's result, a literal. JavaScript
+  reads the function, evaluates the arguments, then calls (R24), so the
+  read is ordered as a field's is, and a call through a property orders
+  the reads beside it as any call does.
+- **A function that may be missing** is called as the maybe it is. A
+  callee that lowers to an unwrap, a dictionary's read or a narrowed or
+  asserted optional property, keeps the maybe and V8's text for it, and
+  the backend calls through the runtime's `Callee`, which gives, for an
+  empty one, a function that throws `TypeError: h[k] is not a function`
+  when called: after the arguments ran, as Node (R23). `calleeText`
+  writes the callee as V8's CallPrinter does: names and dots, a string key
+  as a property, a call as `(...)`, an operator's operands in
+  parentheses, and nothing for what TypeScript adds.
+- **`f?.(x)` of a function returning nothing** is a conditional with no
+  else, which `ir`'s check allows only typed void.
+- **A method is a property holding a function.** A method signature in
+  the program's own type is a function-typed field; a method in a literal
+  lowers as the function expression it is, with the slot's signature. A
+  method of a type declared outside the program stays refused, as a call
+  of a library's member lowering has no code for is, by name
+  (`Math.random()` was "property access expression is not supported
+  yet"). `this` is refused by name everywhere.
+- **JSON leaves functions out.** `JSON.stringify` skips a property or a
+  dictionary's value that is a function and writes `null` for one in an
+  array, in `ir`'s check of what may be serialised and in the runtime.
+- **A spread of a value** is `ir.Spread` (`lower/spreadvalue.go`): the
+  literal's entries as steps in the order written, a property's set, a
+  conditional spread's branches, or a source held once and copied. The
+  backend emits a function literal that starts an object with no keys and
+  sets each field through its setter, which appends the key where the
+  object lacks it: so a key's place is where it was first set and its
+  value the last one set, as V8's. A shape's source is copied by walking
+  its own key table (`Layout.Fields`), so an optional property it lacks
+  sets nothing and the order is the source object's, which no type says;
+  a dictionary's by `Dict.Spread`. A source that is a maybe is skipped
+  when empty. Lowering and `ir`'s check both prove every required
+  property is set on every path.
+- **A spread's value fills no slot.** The checker gives it the literal's
+  type as its contextual type, through parentheses, `!`, a conditional's
+  branches and `??`, so `{ z: 1, ...(p) }` was refused as a P filling a
+  P3's slot. `l.contextualType` answers nil there, and every reader of a
+  contextual type now goes through it.
+- **A function literal's result may come from its slot.** A literal was
+  refused wherever its own result type differed from the slot's, so
+  `(p) => ({ status: 200, body: p })` could not fill a slot whose result
+  has an optional property, older than the step and met by the first
+  table of handlers. The body is now lowered with the slot's signature
+  and each returned value checked to have come out as the slot's type
+  (`returnsFit`): a value held as another type, or typed by the literal's
+  own annotation, is refused as before.
+- **A bug found in the step's own code:** every method in a literal was
+  refused as optional, the test reading a promoted method value where it
+  meant the node's `?` token.
+- **Four accepted differences**, in `docs/semantics.md`: a spread of an
+  optional property holding `undefined` into a required one, and of a
+  dictionary's missing read, each stops the program; a spread doesn't
+  copy the keys a checked cast kept beyond the type; and the callee's
+  text for a template or conditional key.
+- **Left for step 7,** the race rule over all of S2: a handler can't use
+  a table of functions created outside it, even a readonly one, since a
+  function's captures can change, nor spread a shared object that isn't
+  frozen.
+- **Left refused**, each by name: `this`; a spread of a value with a
+  property the literal's type lacks, of a union's value, of `c && v` for a
+  v that is no literal, of an array, of a dictionary into an object or
+  into one of another type; `console.log` of a value holding a function.
+  A function literal whose own result type the backend can't represent,
+  such as a union of two literals' shapes, is still refused in a slot it
+  would fit.
+- **Tests.** `TestFunctionsAndSpreadsMatchNode` runs five programs from
+  `cmd/cakec/testdata/function/` against Node's output (59 lines);
+  `TestMissingFunctionEndsTheProgram` holds the uncaught TypeError;
+  `TestSpreadDifferencesFromNode` the accepted differences;
+  `TestFunctionsInHandlersUnderRace` serves 200 requests, 8 at a time,
+  from a race build, routed through a table of handlers built per
+  request, each reply as Node's, a missing handler ending its request
+  alone; `TestFunctionBuildRefusals`; in `lower/`,
+  `TestFunctionValuesAreCalled`, `TestCalleeText`,
+  `TestMethodsAreProperties`, `TestOwnNamesakesAreValues`,
+  `TestFunctionValueRefusals`, `TestOptionalCallOfNothing`,
+  `TestSpreadIsBuiltInSteps`, `TestSpreadIntoADictionary`,
+  `TestConditionalSpreadAlone` and `TestSpreadValueRefusals`; four tests
+  in `ir/` and four in the runtime. 21 mutations, one per run, each
+  turned its own assertion red; three survived at first (a call through
+  a property not ordering the reads beside it, the required-property
+  proof in lowering, and a spread's value taking the literal's slot) and
+  each got the test it lacked.
+
 ## S1, talking to services (2026-11-11 to 2026-12-11)
 
 S1's scope is in `CLAUDE.md`, "Current phase".

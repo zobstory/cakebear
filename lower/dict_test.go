@@ -97,15 +97,12 @@ func TestDictionaryRefusals(t *testing.T) {
 			"an index signature keyed by symbol is not supported yet; a dictionary's keys are strings or numbers"},
 		{"a type holding itself", "interface Tree { [k: string]: Tree }\nconst r: Tree = {};\n",
 			"a dictionary type that refers to itself is not supported yet"},
-		{"a spread", d + "const e: Record<string, number> = { ...d };\n", "a spread in a dictionary's literal is not supported yet"},
+		{"a spread of another dictionary", d + "const e: Record<string, number | undefined> = { ...d };\n", "a dictionary spreads into one of the same type"},
 		{"__proto__ in a literal", "const e: Record<string, number> = { __proto__: 1 };\n",
 			"`__proto__: v` in a literal sets the object's prototype, not a key, and is not supported"},
-		{"a method in a literal", "const e: Record<string, () => number> = { f(): number { return 1; } };\n",
-			"a method in an object literal is not supported yet; use a property holding an arrow function"},
 		{"an inherited member by dot", d + "console.log(d.toString === d.toString);\n",
 			"toString of a dictionary is every object's own member, not a key, and is not supported yet; a key of that name is read as [\"toString\"]"},
 		{"a join", "const a: Record<string, number>[] = [{}];\nconsole.log(a.join());\n", "join of an array of dictionaries is not supported yet"},
-		{"a call of a read", "const f: Record<string, () => number> = {};\nconsole.log(f[\"a\"]());\n", "only calls to a function by name are supported yet"},
 	} {
 		_, errs := lowerProgram(t, tt.src)
 		if msgs := joinMsgs(errs); !strings.Contains(msgs, tt.want) {

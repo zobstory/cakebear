@@ -250,12 +250,44 @@ func TestJSONOutputs(t *testing.T) {
 }
 
 // TestJSONRefusesWhatLoweringRefuses: a value of no kind the subset can
-// serialise is a bug in lowering, so it panics rather than guess.
+// serialise is a bug in lowering, so it panics rather than guess. A
+// function alone is one: Node gives undefined for it, which lowering
+// refuses.
 func TestJSONRefusesWhatLoweringRefuses(t *testing.T) {
 	t.Parallel()
 
-	_, panicked := stringify(NewArray[any](func() {}), JSONGap{})
-	if panicked != "cakebear: JSON.stringify has no way to write a func()" {
+	_, panicked := stringify(func() {}, JSONGap{})
+	if panicked != "cakebear: JSON.stringify of a function, which returns undefined rather than a string" {
 		t.Errorf("a function panicked %v", panicked)
+	}
+	if _, panicked := stringify(NewArray[any](make(chan int)), JSONGap{}); panicked != "cakebear: JSON.stringify has no way to write a chan int" {
+		t.Errorf("a channel in an array panicked %v", panicked)
+	}
+}
+
+// TestJSONLeavesFunctionsOut: a function is no JSON (S2 plan D9), so a
+// property holding one is left out, as one holding undefined is, and an
+// element that is one is null, as SerializeJSONProperty gives them; so is
+// a maybe of one, empty or not.
+func TestJSONLeavesFunctionsOut(t *testing.T) {
+	t.Parallel()
+
+	f := func(*Domain, float64) float64 { return 0 }
+	for _, c := range []struct {
+		name string
+		v    any
+		want string
+	}{
+		{"a property", newTestObject([]string{"a", "f", "b"}, []any{1.0, f, "x"}), `{"a":1,"b":"x"}`},
+		{"an optional property", newTestObject([]string{"f", "g", "a"}, []any{Some(f), Maybe[func()]{}, 1.0}), `{"a":1}`},
+		{"an element", NewArray[any](1.0, f, Some(f)), `[1,null,null]`},
+		{"only functions", newTestObject([]string{"f"}, []any{f}), `{}`},
+	} {
+		if got, panicked := stringify(c.v, JSONGap{}); got != c.want || panicked != nil {
+			t.Errorf("%s: gave %s, panic %v; want %s", c.name, got, panicked, c.want)
+		}
+	}
+	if got, _ := stringify(newTestObject([]string{"a", "f"}, []any{1.0, f}), JSONGapNumber(2)); got != "{\n  \"a\": 1\n}" {
+		t.Errorf("indented, a function's property leaves %q", got)
 	}
 }

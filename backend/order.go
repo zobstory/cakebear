@@ -81,7 +81,7 @@ func innerCall(x ir.Expr) bool {
 // change.
 func isCall(x ir.Expr) bool {
 	switch x.(type) {
-	case *ir.Call, *ir.HostCall, *ir.HostProp, *ir.Await, *ir.NewPromise, *ir.ConsoleLog, *ir.ArrayOp, *ir.JSONStringify, *ir.BuiltinCall:
+	case *ir.Call, *ir.CallValue, *ir.HostCall, *ir.HostProp, *ir.Await, *ir.NewPromise, *ir.ConsoleLog, *ir.ArrayOp, *ir.JSONStringify, *ir.BuiltinCall:
 		return true
 	}
 	return false

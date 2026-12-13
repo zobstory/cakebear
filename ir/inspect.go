@@ -210,6 +210,11 @@ func inspectExpr(e Expr, visit func(node any)) {
 		inspectExpr(e.Object, visit)
 	case *UnionHas:
 		inspectExpr(e.Object, visit)
+	case *CallValue:
+		inspectExpr(e.Fn, visit)
+		inspectExprs(e.Args, visit)
+	case *Spread:
+		inspectExprs(e.Operands(), visit)
 	default:
 		panic(fmt.Sprintf("ir.Inspect: no case for expression %T", e))
 	}

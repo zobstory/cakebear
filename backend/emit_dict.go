@@ -29,6 +29,10 @@ func (e *emitter) dictExpr(x ir.Expr) string {
 	switch x := x.(type) {
 	case *ir.Widen, *ir.Narrow, *ir.UnionGet, *ir.UnionHas:
 		return e.union(x) // emit_union.go
+	case *ir.CallValue:
+		return e.callValue(x) // emit_spread.go
+	case *ir.Spread:
+		return e.spread(x)
 	case *ir.DictLit:
 		// cakebearrt.NewDict[float64](2).With("a", 1.0).With(k, 2.0): each
 		// With a call, so the entries are evaluated in source order.
@@ -133,6 +137,10 @@ func dictOperands(x ir.Expr) ([]ir.Expr, bool) {
 		return []ir.Expr{x.Dict}, true
 	case *ir.FromEntries:
 		return []ir.Expr{x.Pairs}, true
+	case *ir.CallValue:
+		return append([]ir.Expr{x.Fn}, x.Args...), true
+	case *ir.Spread:
+		return x.Operands(), true
 	}
 	return unionOperands(x) // emit_union.go
 }

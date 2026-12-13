@@ -127,6 +127,10 @@ func (l *lowerer) exprOf(n *ast.Node) ir.Expr {
 		}
 		return l.elementGet(n)
 
+	case ast.KindThisKeyword:
+		l.failf(n, "`this` is not supported yet: nothing has a receiver in cakebear yet (classes are S5's); in a method of an object literal, name the object instead")
+		return nil
+
 	default:
 		l.failf(n, "%s is not supported yet", describeKind(n.Kind))
 		return nil
@@ -365,10 +369,10 @@ func (l *lowerer) call(n *ast.Node) ir.Expr {
 	}
 
 	// A callee is a name: a top-level function, or a parameter or variable
-	// holding a function value. Go spells calls to both the same way.
+	// holding a function value. Go spells calls to both the same way. Any
+	// other is a function read where the call is (callvalue.go).
 	if c.Expression.Kind != ast.KindIdentifier {
-		l.failf(n, "only calls to a function by name are supported yet")
-		return nil
+		return l.valueCall(n, c)
 	}
 
 	// A conversion to one of cakebear's extension types, e.g. i32(x).

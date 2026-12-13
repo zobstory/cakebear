@@ -35,8 +35,6 @@ func TestConsoleRefusals(t *testing.T) {
 		{"console.trace", "console.trace(\"x\");\n", "console.trace is not supported yet; console.log, info, debug, error and warn are"},
 		{"a format", "const s: string = \"%d\";\nconsole.error(s, 1);\n", "a string before console.error's other arguments is a format to Node"},
 		{"a promise", "async function f(): Promise<number> {\n  return 1;\n}\nconsole.warn(f());\n", "console.warn cannot print a promise yet"},
-		{"the program's own console", "export {};\nconst console: { log: (s: string) => void } = { log: (s: string): void => {} };\nconsole.log(\"x\");\n",
-			"only calls to a function by name are supported yet"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

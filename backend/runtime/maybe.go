@@ -1,6 +1,9 @@
 package runtime
 
-import "fmt"
+import (
+	"fmt"
+	"reflect"
+)
 
 // Maybe is `T | null | undefined` (M5 plan D2): a T, null or undefined.
 // Its zero value is undefined, so a field or a variable nothing has set
@@ -86,6 +89,23 @@ func (m Maybe[T]) Found(what string) T {
 	}
 	return m.v
 }
+
+// Callee is m as the function a call calls, `o.f(x)` for an f that may be
+// null or undefined (S2 plan D9, R23, R24). Node reads the function, then
+// evaluates the arguments, and only then finds it has nothing to call, so
+// an empty m is no failure here: it is a function of F's type that throws
+// Node's TypeError, `o.f is not a function`, when it is called, callee being
+// the callee as V8 writes it. F is a function type.
+func Callee[F any](m Maybe[F], callee string, site *Site) F {
+	if m.state == stateValue {
+		return m.v
+	}
+	return reflect.MakeFunc(reflect.TypeFor[F](), func([]reflect.Value) []reflect.Value {
+		throwError(ErrorType, callee+" is not a function", site)
+		return nil
+	}).Interface().(F)
+}
+
 func (m Maybe[T]) MustRead(what, key string, site *Site) T {
 	return m.unwrap(what, false, useRead, key, site)
 }

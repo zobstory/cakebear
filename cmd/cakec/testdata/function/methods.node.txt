@@ -1,0 +1,6 @@
+4 36 sq undefined
+[ 'a sq' ] 4
+4 {"name":"sq"}
+8 2 [ 'double', 'half' ]
+[ 'Ann', undefined ] 1
+2 2

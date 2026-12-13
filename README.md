@@ -430,7 +430,7 @@ Supported today:
   `while`, `for (;;)`, `for…of`, `break` and `continue`; `++`, `--` and the
   compound assignments as statements; `interface` and `type` declarations;
 - `console.log` of any number of values, printed as Node prints them; calls
-  to a function by name; arrow functions and function expressions as values;
+  to a function by name, or to one a property or a dictionary holds; arrow functions and function expressions as values;
 - **objects** of interfaces and object types with required properties, and
   **arrays**: literals, fields, `xs[i]`, `length`, `push`, `pop`, and `map`,
   `filter`, `join`, `includes`, `indexOf`, `slice`, `sort`, `some`, `every`,

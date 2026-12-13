@@ -220,7 +220,7 @@ func (e *emitter) stmt(s ir.Stmt, depth int) {
 
 	case *ir.ExprStmt:
 		switch s.Expr.(type) {
-		case *ir.Call, *ir.ConsoleLog, *ir.HostCall, *ir.Await, *ir.NewPromise, *ir.ArrayOp, *ir.Cond, *ir.Let:
+		case *ir.Call, *ir.CallValue, *ir.ConsoleLog, *ir.HostCall, *ir.Await, *ir.NewPromise, *ir.ArrayOp, *ir.Cond, *ir.Let:
 			fmt.Fprintf(&e.buf, "%s%s\n", pad, e.full(s.Expr))
 		default:
 			// Go accepts only calls as expression statements, TypeScript any

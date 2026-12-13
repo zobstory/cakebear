@@ -114,9 +114,8 @@ func TestObjectRefusals(t *testing.T) {
 		name, src, want string
 	}{
 		{"a property beside an index signature", "const r: { [k: string]: number; a: number } = { a: 1 };\n", "an object type with named properties beside its index signature is not supported yet"},
-		{"a method in an interface", "interface M { f(): number }\nconst m: M = { f: (): number => 1 };\n", "method `f` is not supported yet"},
-		{"a method in a literal", "interface F { f: () => number }\nconst o: F = { f(): number { return 1; } };\n", "a method in an object literal is not supported yet"},
-		{"a spread", "const a: { x: number } = { x: 1 };\nconst b: { x: number } = { ...a };\n", "spreading into an object literal is not supported yet"},
+		{"a method of a library's type", "function f(it: Iterator<number>): void {}\n", "method `next` of a type declared outside the program is not supported yet"},
+		{"this in a literal's method", "interface F { n: number; f: () => number }\nconst o: F = { n: 1, f(): number { return this.n; } };\n", "`this` is not supported yet"},
 		{"a computed key", "const o: { x: number } = { [\"x\"]: 1 };\n", "a computed property name is not supported yet"},
 		{"an integer-like key", "const o: { 1: number } = { 1: 2 };\n", "an integer-like property name (`1`) is not supported yet"},
 		// The checker names it "\xFE@iterator@<id>", the id different on

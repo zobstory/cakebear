@@ -289,7 +289,7 @@ func (l *lowerer) readonlyOK(n *ast.Node, v ir.Expr) bool {
 	if !holdsObject(v.ExprType(), nil) || n.Kind == ast.KindArrowFunction || n.Kind == ast.KindFunctionExpression {
 		return true
 	}
-	dst := l.checker.GetContextualType(n, checker.ContextFlagsNone)
+	dst := l.contextualType(n)
 	if dst == nil {
 		return true
 	}

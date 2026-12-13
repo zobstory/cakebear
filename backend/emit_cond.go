@@ -88,6 +88,7 @@ func (e *emitter) result(x ir.Expr, depth int, void, more bool) {
 	pad := strings.Repeat("\t", depth)
 	e.depth = depth
 	switch {
+	case x == nil: // a void Cond with no else: nothing to do
 	case !void:
 		fmt.Fprintf(&e.buf, "%sreturn %s\n", pad, e.full(x))
 	case more:

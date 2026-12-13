@@ -1,0 +1,21 @@
+{ x: 1, y: 5 } { x: 1, y: 2, z: 3 } { z: 0, x: 1, y: 2 } { x: 1, y: 2 } { x: 9, y: 2, z: 3 } false
+{ host: 'localhost', port: 80 } { host: 'localhost', port: 8080 } { host: 'h', port: 80, tls: true }
+{ x: 10, y: 20 } { y: 2, x: 1 } { x: 1, y: 0 }
+{ port: 1, host: 'a', tls: false } { tls: false, port: 1, host: 'a' } {"port":1,"host":"a","tls":false} {"tls":false,"port":1,"host":"a"}
+{ host: 'localhost', port: 80 } { host: 'localhost', port: 80, tls: true } { host: 'localhost', port: 9 }
+first
+src
+last
+{ x: 1, y: 3 }
+{ tls: false, host: 'cond', port: 1 } { tls: false, port: 2 }
+{ inner: { v: 5 }, n: 1 } { inner: { v: 5 }, n: 3 } false true
+{ '1': 0, z: 0, b: 7, a: 2, x: 1, y: 2, cond: 1 } [
+  '1',    'z',
+  'b',    'a',
+  'x',    'y',
+  'cond'
+]
+{ '1': 0, b: 1, a: 2 } { '1': 0, b: 1, a: 2 }
+2 t
+[ 'localhost:1', 'none', 'x:80' ]
+[ { x: 1, y: 2, z: 3 }, { y: 20, x: 10, z: 30 } ]

@@ -3,6 +3,7 @@ package runtime
 import (
 	"fmt"
 	"math"
+	"reflect"
 	"strconv"
 	"strings"
 )
@@ -146,8 +147,38 @@ func (e *jsonEncoder) value(v any, via jsonKey) {
 			e.buf = append(e.buf, "null"...)
 		}
 	default:
-		panic(fmt.Sprintf("cakebear: JSON.stringify has no way to write a %T", v))
+		if !isFunction(v) {
+			panic(fmt.Sprintf("cakebear: JSON.stringify has no way to write a %T", v))
+		}
+		// A function is undefined to JSON (S2 plan D9, R25): an object
+		// leaves its property out (object), and an array writes null.
+		if !via.isIndex {
+			panic("cakebear: JSON.stringify of a function, which returns undefined rather than a string")
+		}
+		e.buf = append(e.buf, "null"...)
 	}
+}
+
+// isFunction reports whether v is a function: a property an object holds
+// one in, which only the backend's types know the signature of.
+func isFunction(v any) bool {
+	return v != nil && reflect.TypeOf(v).Kind() == reflect.Func
+}
+
+// jsonOmits reports whether v is a property's value JSON.stringify leaves
+// out, key and all: undefined, or a function. The types most values have
+// are told first, without a look at the type's kind.
+func jsonOmits(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return true
+	case float64, string, bool, jsNull, Object, jsonArray:
+		return false
+	case maybe:
+		state, value := x.maybeState()
+		return state == stateUndefined || state == stateValue && isFunction(value)
+	}
+	return isFunction(v)
 }
 
 // number is a finite number as Number::toString writes it, which makes -0
@@ -173,7 +204,7 @@ func (e *jsonEncoder) object(o Object, via jsonKey) {
 	written := 0
 	for i, key := range layout.keys {
 		value := o.Field(layout.fields[i])
-		if isUndefined(value) {
+		if jsonOmits(value) {
 			continue // SerializeJSONProperty gives undefined: no entry at all
 		}
 		e.entry(written)
