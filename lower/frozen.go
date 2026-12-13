@@ -80,6 +80,12 @@ func (l *lowerer) deepReadonly(t *checker.Type, seen map[*checker.Type]bool) str
 			return withArticle(it.String()) + " is mutable; write `readonly " + it.String() + "`"
 		}
 		return l.deepReadonly(l.checker.GetElementTypeOfArrayType(t), seen)
+	case ir.KindDict:
+		info := l.checker.GetIndexInfosOfType(t)[0]
+		if !info.IsReadonly() {
+			return "its keys can be written; write `Readonly<Record<string, …>>`, or a `readonly` index signature"
+		}
+		return l.deepReadonly(info.ValueType(), seen)
 	case ir.KindObject:
 		for _, prop := range l.checker.GetPropertiesOfType(t) {
 			if !l.checker.IsReadonlySymbol(prop) {
@@ -135,7 +141,7 @@ func (l *lowerer) fresh(n *ast.Node) string {
 		t = *t.Elem // a maybe object is an object, held elsewhere or not
 	}
 	switch t.Kind {
-	case ir.KindObject, ir.KindArray:
+	case ir.KindObject, ir.KindArray, ir.KindDict:
 	default:
 		return ""
 	}
@@ -211,6 +217,12 @@ func (l *lowerer) readonlyFlow(src, dst *checker.Type, seen map[[2]*checker.Type
 		return l.readonlyFlow(c.GetElementTypeOfArrayType(src), c.GetElementTypeOfArrayType(dst), seen)
 	case ir.KindPromise:
 		return l.readonlyFlow(c.GetPromisedTypeOfPromise(src), c.GetPromisedTypeOfPromise(dst), seen)
+	case ir.KindDict:
+		s, d := c.GetIndexInfosOfType(src)[0], c.GetIndexInfosOfType(dst)[0]
+		if s.IsReadonly() && !d.IsReadonly() {
+			return "its keys are readonly in " + c.TypeToString(src) + " and not in " + c.TypeToString(dst)
+		}
+		return l.readonlyFlow(s.ValueType(), d.ValueType(), seen)
 	case ir.KindObject:
 		for _, d := range c.GetPropertiesOfType(dst) {
 			s := c.GetPropertyOfType(src, d.Name())

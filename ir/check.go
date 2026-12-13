@@ -54,7 +54,7 @@ func (p *Program) checkType(t Type) error {
 		if s := t.Shape; s == nil || s.ID < 0 || s.ID >= len(p.Shapes) || p.Shapes[s.ID] != s {
 			return fmt.Errorf("an object of %s, which is not one of the program's shapes", t.Shape)
 		}
-	case KindArray, KindPromise:
+	case KindArray, KindPromise, KindDict:
 		if t.Elem == nil {
 			return fmt.Errorf("%s has no element type", t)
 		}
@@ -140,6 +140,8 @@ func (p *Program) checkNode(node any) error {
 		return checkUnknownJSON(n.(Expr)) // unknown_json.go
 	case *Append:
 		return checkAppend(n)
+	case *DictLit, *DictGet, *DictHas, *DictSet, *DictDelete:
+		return checkDictNode(n) // dict.go
 	case *ForOf:
 		elem, err := elemOf(n.Array.ExprType())
 		if err == nil && !n.Type.Equal(elem) {

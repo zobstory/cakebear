@@ -75,6 +75,17 @@ func (m Maybe[T]) IsEmpty() bool { return m.state != stateValue }
 // value`.
 func (m Maybe[T]) Must(what string) T   { return m.unwrap(what, false, useValue, "", nil) }
 func (m Maybe[T]) Assert(what string) T { return m.unwrap(what, true, useValue, "", nil) }
+
+// Found is Must for a dictionary's `d[k]` used as the value TypeScript
+// types it as, without noUncheckedIndexedAccess: the V of a key d may not
+// have (S2 plan D3). A test of the read sees the undefined; a use of it as
+// a V stops here, where Node carries on with undefined.
+func (m Maybe[T]) Found(what string) T {
+	if m.state != stateValue {
+		panic(fmt.Sprintf("cakebear: %s is %s: the key isn't there, and the program uses the value as one that is (Node carries on with %s)", what, m.emptyName(), m.emptyName()))
+	}
+	return m.v
+}
 func (m Maybe[T]) MustRead(what, key string, site *Site) T {
 	return m.unwrap(what, false, useRead, key, site)
 }

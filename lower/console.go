@@ -52,6 +52,9 @@ func (l *lowerer) consoleLog(n *ast.Node, c *ast.CallExpression, member string) 
 			return nil
 		}
 		arg := l.expr(a)
+		if arg != nil {
+			arg = tested(arg) // dict.go: Node prints undefined for no key
+		}
 		if arg == nil || !l.printable(a, arg.ExprType(), name) {
 			return nil
 		}
@@ -101,7 +104,7 @@ func unprintable(t ir.Type, seen map[*ir.Shape]bool) string {
 		return "a " + t.String()
 	case ir.KindPromise:
 		return "a promise"
-	case ir.KindArray, ir.KindMaybe:
+	case ir.KindArray, ir.KindMaybe, ir.KindDict:
 		if t.Elem != nil {
 			return unprintable(*t.Elem, seen)
 		}

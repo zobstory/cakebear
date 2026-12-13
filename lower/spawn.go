@@ -66,7 +66,7 @@ func heldHost(t ir.Type, seen map[*ir.Shape]bool) string {
 	switch t.Kind {
 	case ir.KindHost:
 		return aType(t)
-	case ir.KindArray, ir.KindMaybe:
+	case ir.KindArray, ir.KindMaybe, ir.KindDict:
 		if t.Elem != nil {
 			return heldHost(*t.Elem, seen)
 		}

@@ -1,0 +1,10 @@
+{ x: 1 }
+{ a: 1, b: 'two', c: null, d: [ 1, 2 ], e: { f: true } }
+2
+true {"a":1,"b":"two","c":null,"d":[1,2],"e":{"f":true}}
+1 a false 1
+1 g false 3
+1 q true undefined
+{ a: 2, b: 1 }
+3
+{ x: { y: 1 }, z: { w: 2 } } 1 undefined

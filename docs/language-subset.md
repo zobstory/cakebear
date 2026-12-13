@@ -120,7 +120,8 @@ Since M4 step 5 (`lower/object.go`), objects:
 
 Flows are exact (M4 plan D5): a value of one shape can't fill a slot of
 another, even where TypeScript allows an object with more fields. Refused by
-name: index signatures and `Record`, unions (but for
+name: an index signature beside named properties (a dictionary since S2
+step 1, below), unions (but for
 M5's maybes) and intersections, classes, methods and accessors, computed, numeric and
 integer-like keys, `__proto__`, spread (but for M5's conditional spread),
 and `console.log` of a value holding a function (a Go
@@ -338,6 +339,42 @@ or not one of the object's properties, `join` and `sort` over maybes, a `filter`
 that may be null or undefined, `===` on maybes of functions,
 `JSON.stringify` of a value that may be undefined or with a space that may
 be, and a request handler reading a const maybe of a function.
+
+Since S2 step 1 (`lower/dict.go`, `backend/runtime/dict.go`), dictionaries:
+- `Record<string, V>`, `Record<number, V>` and an index signature
+  `{ [k: string]: V }` or `{ [k: number]: V }`, of any V the subset holds,
+  other dictionaries included, and `Readonly<…>` of one. All are one type, a
+  dictionary of V. `Record<"a" | "b", V>` is still the shape it expands to.
+- a literal in a dictionary's slot, `{}` included, with names, strings,
+  numbers and computed keys (`[k]: v`, and `["__proto__"]: v`, an own key);
+  `{} as Record<string, V>`;
+- `d[k]` and `d.name` read and written, with `++`, `--`, compound
+  assignment and `??=`; `k in d`; `delete d[k]` as a statement. A number
+  used as a key is the string JavaScript makes of it;
+- keys kept in V8's order: integer-like ones ascending, then the rest as
+  first written. `console.log` and `JSON.stringify` print one as Node does.
+- **a read may always be undefined.** Typed `V | undefined`
+  (`noUncheckedIndexedAccess`, or an optional or maybe V), it is M5's maybe.
+  Typed V, it is still Node's wherever the program tests it:
+  `=== undefined`, truthiness, `??`, `?.`, `||`, a template's `${}`,
+  `console.log`, a slot typed `V | undefined`, and a `const v = d[k]` with no
+  annotation, which holds the maybe so that testing `v` works as in Node. A
+  member read or called on a missing value throws Node's TypeError. Used as
+  a V anywhere else, a missing key stops the program, saying so (the
+  accepted differences).
+- the race rule: a dictionary is an object. A handler shares one only when
+  it is frozen, a const typed `Readonly<Record<…>>` (or a `readonly` index
+  signature) down to its values and built from literals; and a readonly
+  dictionary can't fill a mutable slot.
+
+Refused by name: named properties beside an index signature, two index
+signatures, a symbol or template-pattern key type, a dictionary type that
+holds itself, a spread into a dictionary's literal and `__proto__: v` in
+one, `d.toString` and every object's other members read by dot, `join`
+over dictionaries, calling a function straight from a read (`d[k](x)`:
+hold it in a const first, and test the key with `in`, since a missing one
+stops the program there), and a cast of JSON into a dictionary, with
+`Object.keys` and its kin (S2 step 2).
 
 Names TypeScript allows and Go doesn't are escaped (`backend/mangle.go`):
 `$`, combining marks (an `é` written as `e` and U+0301), the joiners U+200C

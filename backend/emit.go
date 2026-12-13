@@ -229,10 +229,7 @@ func (e *emitter) stmt(s ir.Stmt, depth int) {
 		}
 
 	default:
-		// Recorded rather than skipped: silence would produce a program that
-		// builds and quietly does less than the source said.
-		e.unsupported = append(e.unsupported, Unsupported{Span: s.StmtSpan(), What: describeUnsupported(s)})
-		fmt.Fprintf(&e.buf, "%s#error unhandled statement %T\n", pad, s)
+		e.dictStmt(s, pad) // emit_dict.go, which records any other statement
 	}
 }
 
@@ -345,8 +342,7 @@ func (e *emitter) expr(x ir.Expr) string {
 		return e.unknownJSON(x) // emit_unknown_json.go
 
 	default:
-		e.unsupported = append(e.unsupported, Unsupported{Span: x.ExprSpan(), What: describeUnsupported(x)})
-		return fmt.Sprintf("#error unhandled expression %T", x)
+		return e.dictExpr(x) // emit_dict.go, which records any other expression
 	}
 }
 
@@ -440,7 +436,7 @@ func goType(t ir.Type) (string, bool) {
 		return goPromiseType(t)
 	case ir.KindObject:
 		return goObjectType(t.Shape)
-	case ir.KindArray:
+	case ir.KindArray, ir.KindDict:
 		return goArrayType(t)
 	case ir.KindMaybe:
 		return goMaybeType(t)

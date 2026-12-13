@@ -113,7 +113,7 @@ func TestObjectRefusals(t *testing.T) {
 	for _, tt := range []struct {
 		name, src, want string
 	}{
-		{"Record", "const r: Record<string, number> = { a: 1 };\n", "index signatures, and Record, are not supported yet"},
+		{"a property beside an index signature", "const r: { [k: string]: number; a: number } = { a: 1 };\n", "an object type with named properties beside its index signature is not supported yet"},
 		{"a method in an interface", "interface M { f(): number }\nconst m: M = { f: (): number => 1 };\n", "method `f` is not supported yet"},
 		{"a method in a literal", "interface F { f: () => number }\nconst o: F = { f(): number { return 1; } };\n", "a method in an object literal is not supported yet"},
 		{"a spread", "const a: { x: number } = { x: 1 };\nconst b: { x: number } = { ...a };\n", "spreading into an object literal is not supported yet"},

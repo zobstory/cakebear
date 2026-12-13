@@ -189,7 +189,7 @@ func writeTypeKey(b *strings.Builder, t Type) {
 			return
 		}
 		b.WriteString("#" + strconv.Itoa(t.Shape.ID))
-	case KindPromise, KindArray, KindMaybe:
+	case KindPromise, KindArray, KindMaybe, KindDict:
 		b.WriteByte('<')
 		if t.Elem != nil {
 			writeTypeKey(b, *t.Elem)

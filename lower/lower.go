@@ -428,7 +428,7 @@ func (l *lowerer) declarations(at, list *ast.Node) []ir.Stmt {
 			init = &ir.Empty{Typ: t, Span: l.span(d)}
 		}
 		if decl.Initializer != nil {
-			if init = l.expr(decl.Initializer); init == nil {
+			if t, init = l.initialized(d, t); init == nil { // dict.go
 				continue
 			}
 		}

@@ -263,6 +263,9 @@ func (l *lowerer) property(n *ast.Node) ir.Expr {
 	if v, ok := l.fieldGet(n); ok {
 		return v
 	}
+	if v, ok := l.dictGet(n); ok { // dict.go
+		return v
+	}
 	if v, ok := l.errorProperty(n); ok {
 		return v
 	}

@@ -11,6 +11,77 @@ differences" and "the type extensions" in the text below are those files and
 `CLAUDE.md`'s section. Plans and spikes named by `~/Desktop/cakebear/` paths
 are zob's, outside the repository.
 
+## S2, object types (2026-12-13 on)
+
+S2's scope is in `CLAUDE.md`, "Current phase".
+
+Step 1, dictionaries, is done (S2 plan D2, D3, D5):
+- **The type.** `Record<string, V>`, `Record<number, V>` and an index
+  signature are `ir.KindDict` of V (`ir/dict.go`), whatever alias names
+  them; `Record<"a" | "b", V>` stays the shape the checker expands it to. A
+  dictionary is a reference, `*cakebearrt.Dict[V]` in Go.
+- **The value** (`backend/runtime/dict.go`) keeps its keys in V8's order:
+  integer-like keys ascending, in a map with a sorted list rebuilt when a
+  listing finds it stale, then the other keys as first written, in a slice
+  scanned up to 8 entries and mapped past that. A deleted key leaves a
+  tombstone, dropped once they outnumber what is left. `TestDict*` replays
+  400 scripts of set, overwrite, delete and re-add that Node 24.18 ran
+  (`testdata/gen-dict-goldens.mjs` writes `dict-goldens.jsonl`): 21,566
+  operations, every listing, read, `in` and print the same.
+- **Reads, writes and the rest** (`lower/dict.go`, `backend/emit_dict.go`):
+  literals with names, strings, numbers and computed keys; `d[k]` and
+  `d.name` read and written, with `++`, `--`, compound assignment and
+  `??=`; `k in d`; `delete`. JavaScript evaluates a key before `in`'s
+  right operand, so `k() in d()` is emitted through a function literal when
+  either holds a call.
+- **A missing key (D3 b).** A read's IR type is always `V | undefined`.
+  Where the checker types it V, lowering wraps it in an `ir.Unwrap` marked
+  `Missing`, and every form that tests a value peels a non-asserted Unwrap
+  to see the maybe under it (`tested`, in `toBoolean`, `??`, `?.`, `||`
+  and `&&`, comparisons with null and undefined, a template's `${}`,
+  console.log's arguments, and a flow into a maybe's slot). An unannotated
+  `const v = d[k]` is stored as the maybe, decided from its declaration
+  alone (`heldMissing`), and each read of `v` is marked Missing in turn, so
+  `if (v !== undefined)` and `v ?? 0` are Node's with no annotation. Used
+  as a V, a Missing unwrap is `Maybe.Found`, a panic naming the read; as a
+  receiver it is M5's TypeError, Node's own.
+  - Peeling any non-asserted Unwrap, not only a Missing one, also fixed a
+    narrowing TypeScript does by assignment: `let seen: string | undefined
+    = d[k]; console.log(seen)` panicked, since the checker types that read
+    of `seen` as string.
+  - A const of a dictionary of functions is not held as a maybe: a function
+    is called by its name, and a maybe has none. So `const h = fns[k]`
+    stops the program at the declaration for a missing key, where Node
+    throws at the call (an accepted difference). `fns[k](x)` is refused, as
+    any call that isn't by name is, until step 6.
+- **Object.prototype's names.** `"toString" in d` is true and
+  `d["__proto__"] = v` does nothing, as in Node. A read by an inherited
+  name the dictionary doesn't own panics, since Node gives a function no V
+  holds; `d.toString` by dot is refused at compile time. The message
+  points at `Object.hasOwn`, which isn't lowered yet.
+- **The race rule (D5)** treats a dictionary as an object: `deepReadonly`
+  asks the index signature whether it is readonly, so a handler shares
+  only a frozen `Readonly<Record<…>>` const, and `readonlyFlow` refuses a
+  readonly dictionary where a mutable one is wanted.
+- **Tests.** `TestDictionariesMatchNode` runs four programs from
+  `cmd/cakec/testdata/dict/` against what Node printed for each;
+  `TestDictionaryMissingKeyUsedAsAValue` holds the three panics, the
+  TypeError's report and the exit codes; `TestDictionariesInHandlersUnderRace`
+  serves 200 requests, 8 at a time, from a race build, with a request that
+  uses a missing key ending alone; `TestDictionaryRefusals` in `lower/` and
+  in `cmd/cakec/` hold the refusals. Ten mutations, one per run, each
+  turned its own assertion red: a read never marked Missing, `tested` not
+  peeling, a const never held as a maybe, an inherited member allowed by
+  dot, `__proto__` allowed in a literal, `Found` not panicking, a Missing
+  unwrap emitted as `Must`, `__proto__` written as a key, a mutable
+  dictionary passing as frozen, and a readonly one flowing into a mutable
+  slot.
+- Not in step 1: `Object.keys` and its kin, JSON cast into a dictionary,
+  and `Object.hasOwn` (step 2); a spread of or into a dictionary (step 6);
+  `o[k]` on a shape by a key of a literal union (D18). The runtime builds
+  a small dictionary at 2 to 4 times Node's cost in the spike, reads level;
+  a size hint from the literal is passed, and unmeasured.
+
 ## S1, talking to services (2026-11-11 to 2026-12-11)
 
 S1's scope is in `CLAUDE.md`, "Current phase".

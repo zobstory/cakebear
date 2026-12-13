@@ -57,6 +57,10 @@ const (
 	// KindError is an Error of a built-in kind (M6 plan D4), which the value
 	// carries. It has no fields: its properties are ErrorGet's.
 	KindError
+	// KindDict is a dictionary, `Record<string, V>` or an index signature
+	// (S2 plan D2): an object whose keys are chosen at run time. Elem is V.
+	// It is a reference, and lists its keys as V8 lists an object's.
+	KindDict
 )
 
 // HostType names a value the host runtime owns, such as the object a Node
@@ -139,8 +143,8 @@ func (s *Signature) Equal(o *Signature) bool {
 // and lower/ refuses anything outside it rather than guessing.
 //
 // Only the field that Kind selects is meaningful: Host for KindHost, Sig for
-// KindFunc, Elem for KindPromise, KindArray and KindMaybe, Shape for
-// KindObject, none for a primitive. The primitives are package-level values
+// KindFunc, Elem for KindPromise, KindArray, KindMaybe and KindDict, Shape
+// for KindObject, none for a primitive. The primitives are package-level values
 // (Number, String, ...), so `t == ir.Number` and `switch t { case ir.Number: }`
 // keep working. Between two function, promise, array or maybe types ==
 // compares the pointers, so use Equal there.
@@ -148,7 +152,7 @@ type Type struct {
 	Kind  Kind
 	Host  HostType   // KindHost only
 	Sig   *Signature // KindFunc only
-	Elem  *Type      // KindPromise, KindArray and KindMaybe only
+	Elem  *Type      // KindPromise, KindArray, KindMaybe and KindDict only
 	Shape *Shape     // KindObject only: interned, so == on it is structural
 }
 
@@ -188,6 +192,11 @@ func PromiseOf(elem Type) Type {
 // ArrayOf returns elem[].
 func ArrayOf(elem Type) Type {
 	return Type{Kind: KindArray, Elem: &elem}
+}
+
+// DictOf returns a dictionary of elem, `{ [key: string]: elem }`.
+func DictOf(elem Type) Type {
+	return Type{Kind: KindDict, Elem: &elem}
 }
 
 // MaybeOf returns `elem | null | undefined` (KindMaybe). elem is never itself
@@ -261,7 +270,7 @@ func (t Type) Equal(u Type) bool {
 		return t.Host == u.Host
 	case KindFunc:
 		return t.Sig.Equal(u.Sig)
-	case KindPromise, KindArray, KindMaybe:
+	case KindPromise, KindArray, KindMaybe, KindDict:
 		if t.Elem == nil || u.Elem == nil {
 			return t.Elem == u.Elem
 		}
@@ -342,6 +351,11 @@ func (t Type) String() string {
 		return "unknown"
 	case KindError:
 		return "Error"
+	case KindDict:
+		if t.Elem == nil {
+			return "{ [key: string]: invalid }"
+		}
+		return "{ [key: string]: " + t.Elem.String() + " }"
 	default:
 		return "invalid"
 	}

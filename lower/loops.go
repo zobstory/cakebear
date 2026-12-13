@@ -138,6 +138,8 @@ func (l *lowerer) update(stmt, expr *ast.Node) ([]ir.Stmt, bool) {
 		return []ir.Stmt{&ir.FieldSet{Object: get.Object, Field: get.Field, Value: sum, Span: at}}, true
 	case *ir.IndexGet:
 		return []ir.Stmt{&ir.IndexSet{Array: get.Array, Index: get.Index, Value: sum, Span: at}}, true
+	case *ir.DictGet:
+		return []ir.Stmt{&ir.DictSet{Dict: get.Dict, Key: get.Key, Value: sum, Span: at}}, true
 	case *ir.ArrayOp: // xs.length
 		op := &ir.ArrayOp{Method: ir.ArraySetLength, Array: get.Array, Args: []ir.Expr{sum}, Typ: ir.Void, Span: at}
 		return []ir.Stmt{&ir.ExprStmt{Expr: op, Span: l.span(stmt)}}, true
@@ -163,7 +165,7 @@ func updatable(n *ast.Node) bool {
 		access := n.AsElementAccessExpression()
 		index := access.ArgumentExpression.Kind
 		return access.QuestionDotToken == nil && access.Expression.Kind == ast.KindIdentifier &&
-			(index == ast.KindIdentifier || index == ast.KindNumericLiteral)
+			(index == ast.KindIdentifier || index == ast.KindNumericLiteral || index == ast.KindStringLiteral)
 	}
 	if n.Kind != ast.KindPropertyAccessExpression {
 		return false

@@ -46,7 +46,7 @@ func (l *lowerer) truthy(n *ast.Node) ir.Expr {
 // toBoolean is v tested as a condition: v when it is a boolean, and its
 // truthiness otherwise.
 func toBoolean(v ir.Expr) ir.Expr {
-	if v.ExprType() == ir.Boolean {
+	if v = tested(v); v.ExprType() == ir.Boolean { // dict.go
 		return v
 	}
 	return &ir.Truthy{Value: v, Span: v.ExprSpan()}
@@ -73,6 +73,8 @@ func (l *lowerer) logical(n *ast.Node) ir.Expr {
 	if x == nil || y == nil {
 		return nil
 	}
+	read := readAs(x) // a maybe read as its value is tested as the maybe (dict.go)
+	x = tested(x)
 	if x.ExprType() == ir.Unknown {
 		// TypeScript types `u || d` as `{} | D`: what the truthy unknown
 		// holds, which no type of the subset's is.
@@ -92,6 +94,13 @@ func (l *lowerer) logical(n *ast.Node) ir.Expr {
 		test := toBoolean(held())
 		// x is the answer when it is truthy for ||, and falsy for &&.
 		kept := keptAs(held, t, or)
+		if kept == nil && read != nil && !or {
+			// The falsy value itself, where there is one.
+			kept = into(&ir.Unwrap{Value: held(), Typ: read.Typ, Missing: read.Missing, Span: x.ExprSpan()}, t)
+			if !kept.ExprType().Equal(t) {
+				kept = nil
+			}
+		}
 		if kept == nil {
 			l.failf(n, "%s of a %s and a %s is not supported yet", op, x.ExprType(), y.ExprType())
 			return nil
@@ -131,7 +140,7 @@ func keptAs(held func() ir.Expr, t ir.Type, truthy bool) ir.Expr {
 // array, a function, a promise or a host value.
 func alwaysTruthy(t ir.Type) bool {
 	switch t.Kind {
-	case ir.KindObject, ir.KindArray, ir.KindFunc, ir.KindPromise, ir.KindHost:
+	case ir.KindObject, ir.KindArray, ir.KindDict, ir.KindFunc, ir.KindPromise, ir.KindHost:
 		return true
 	}
 	return false

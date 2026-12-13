@@ -128,8 +128,11 @@ func (e *emitter) receiver(x ir.Expr, a access) string {
 // (runtime/maybe.go): `p.MustRead("p", "'x'").x`.
 func (e *emitter) unwrap(x *ir.Unwrap, a access) string {
 	method := "Must"
-	if x.Asserted {
+	switch {
+	case x.Asserted:
 		method = "Assert"
+	case x.Missing && a.kind == "":
+		method = "Found" // a key its dictionary doesn't have (ir.Unwrap)
 	}
 	args := strconv.Quote(e.unwrapped(x.Value))
 	if a.key != "" {
@@ -169,6 +172,12 @@ func (e *emitter) sourceName(x ir.Expr) (string, bool) {
 	case *ir.IndexGet:
 		array, ok := e.sourceName(x.Array)
 		return array + "[" + indexName(x.Index) + "]", ok
+	case *ir.DictGet:
+		dict, ok := e.sourceName(x.Dict)
+		if key, lit := x.Key.(*ir.StringLit); lit {
+			return dict + "[" + strconv.Quote(key.Value) + "]", ok
+		}
+		return dict + "[" + indexName(x.Key) + "]", ok
 	case *ir.Call:
 		return x.Callee + argsName(x.Args), true
 	case *ir.ArrayOp:
@@ -255,7 +264,7 @@ var directToString = map[ir.Type]string{
 // is shared, as JavaScript shares it.
 func cloned(t ir.Type) bool {
 	switch t.Kind {
-	case ir.KindObject, ir.KindArray:
+	case ir.KindObject, ir.KindArray, ir.KindDict:
 		return true
 	case ir.KindMaybe:
 		return t.Elem != nil && cloned(*t.Elem)

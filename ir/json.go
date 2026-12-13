@@ -64,7 +64,7 @@ func unserializable(t Type, seen map[*Shape]bool, urls bool) string {
 		// Error is written as its own enumerable properties, `{}` for one
 		// of the built-in kinds (M6 plan D4).
 		return ""
-	case KindArray, KindMaybe:
+	case KindArray, KindMaybe, KindDict:
 		// A Maybe's null is written as null, and its undefined as nothing at
 		// all (a property) or null (an element), as JSON.stringify does.
 		if t.Elem != nil {

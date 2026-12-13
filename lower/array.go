@@ -95,6 +95,9 @@ func (l *lowerer) arrayLit(n *ast.Node) ir.Expr {
 // there instead (M4 D8).
 func (l *lowerer) elementGet(n *ast.Node) ir.Expr {
 	access := n.AsElementAccessExpression()
+	if v, ok := l.dictGet(n); ok { // dict.go
+		return v
+	}
 	if t := l.typeOf(access.Expression); t == ir.String || t == ir.Base64 {
 		return l.stringIndex(n, access)
 	}
@@ -282,6 +285,9 @@ func (l *lowerer) popStatement(stmt, expr *ast.Node) ([]ir.Stmt, bool) {
 func (l *lowerer) arrayAssign(stmt, target, value *ast.Node) ([]ir.Stmt, bool) {
 	if l.envWrite(stmt, target) { // env.go
 		return nil, true
+	}
+	if out, ok := l.dictAssign(stmt, target, value); ok { // dict.go
+		return out, true
 	}
 	switch target.Kind {
 	case ast.KindElementAccessExpression:

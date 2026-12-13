@@ -176,6 +176,9 @@ func operands(x ir.Expr) []ir.Expr {
 	case *ir.Decode:
 		return []ir.Expr{x.Value}
 	default:
+		if parts, ok := dictOperands(x); ok { // emit_dict.go
+			return parts
+		}
 		panic(fmt.Sprintf("backend: evaluation order has no case for %T", x))
 	}
 }
