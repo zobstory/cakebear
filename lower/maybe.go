@@ -82,7 +82,7 @@ func (l *lowerer) storedMaybe(n *ast.Node) (ir.Type, bool) {
 	if t := l.typeFromType(l.checker.GetTypeOfSymbol(sym)); t.Kind == ir.KindMaybe {
 		return t, true
 	}
-	return ir.Invalid, false
+	return l.heldMissing(sym) // dict.go
 }
 
 // narrowed is a read of a maybe, stored, as its use needs it (D4): unwrapped
@@ -138,6 +138,9 @@ func (l *lowerer) wrapped(n *ast.Node, v ir.Expr) ir.Expr {
 func intoMaybe(v ir.Expr, slot ir.Type) ir.Expr {
 	if slot.Kind != ir.KindMaybe || slot.Elem == nil {
 		return v
+	}
+	if read := tested(v); read != v && read.ExprType().Equal(slot) {
+		return read // a dictionary's read keeps its undefined (dict.go)
 	}
 	switch vt := v.ExprType(); {
 	case vt == ir.Null:
@@ -218,6 +221,7 @@ func (l *lowerer) nullishCompare(n *ast.Node, op ast.Kind, left, right ir.Expr) 
 	if empty != ir.Null && empty != ir.Undefined {
 		return nil, false
 	}
+	value = tested(value) // dict.go
 	vt := value.ExprType()
 	if vt == ir.Null || vt == ir.Undefined {
 		l.failf(n, "comparing null or undefined with null or undefined is not supported yet")
@@ -240,6 +244,7 @@ func (l *lowerer) maybeOperands(n *ast.Node, op ir.BinaryOp, left, right ir.Expr
 	if op != ir.OpEqual && op != ir.OpNotEqual {
 		return left, right, true
 	}
+	left, right = tested(left), tested(right) // dict.go: no key is no equal
 	lt, rt := left.ExprType(), right.ExprType()
 	switch {
 	case lt.Kind == ir.KindMaybe && rt.Kind != ir.KindMaybe && rt.Equal(*lt.Elem):

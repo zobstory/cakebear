@@ -1,0 +1,6 @@
+1 Cannot read properties of undefined (reading 'name')
+2 Cannot read properties of undefined (reading 'length')
+3 Cannot read properties of undefined (reading 'toUpperCase')
+4 true
+5 { a: 1, constructor: 2 } true true 2
+6 { a: 1 } 1

@@ -26,10 +26,17 @@ type Wrap struct {
 // a property between the check and the use, and an assertion can be wrong.
 // Where Node would carry on with undefined, or throw reading a property of
 // it, an Unwrap of an empty value fails, saying which.
+//
+// Missing marks a value read from a dictionary where the checker types the
+// read as its value's type, `d[k]` without noUncheckedIndexedAccess (S2
+// plan D3): there the undefined is no unsound narrowing but an ordinary
+// miss. Lowering reads the value from under such an Unwrap where the
+// program tests it, and one that is reached fails saying the key is missing.
 type Unwrap struct {
 	Value    Expr
 	Typ      Type // Value's element type
 	Asserted bool
+	Missing  bool
 	Span     Span
 }
 

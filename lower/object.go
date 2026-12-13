@@ -83,7 +83,7 @@ func (l *lowerer) shapeOf(t *checker.Type) (ir.Type, string) {
 	case t.ObjectFlags()&checker.ObjectFlagsClass != 0:
 		return ir.Invalid, "classes are not supported yet"
 	case len(c.GetIndexInfosOfType(t)) > 0:
-		return ir.Invalid, "index signatures, and Record, are not supported yet"
+		return l.dictType(t) // dict.go
 	}
 	props := c.GetPropertiesOfType(t)
 	if len(props) == 0 {
@@ -212,6 +212,9 @@ func (l *lowerer) objectLit(n *ast.Node) ir.Expr {
 	t := ir.Invalid
 	if ct := l.contextualType(n); ct != nil {
 		t = elemOfMaybe(l.slotOf(ct)) // a maybe's slot takes it wrapped
+	}
+	if t.Kind == ir.KindDict {
+		return l.dictLit(n, t) // dict.go
 	}
 	if t.Kind != ir.KindObject {
 		t = l.typeOf(n)
@@ -374,7 +377,7 @@ func extraFields(has, want *ir.Shape) string {
 // where an exact flow matters.
 func holdsObject(t ir.Type, seen map[*ir.Shape]bool) bool {
 	switch t.Kind {
-	case ir.KindObject:
+	case ir.KindObject, ir.KindDict: // a dictionary is held to its slot's type too
 		return true
 	case ir.KindArray, ir.KindPromise, ir.KindMaybe:
 		return t.Elem != nil && holdsObject(*t.Elem, seen)

@@ -15,8 +15,8 @@ func TestCastRefusals(t *testing.T) {
 			"which holds a () => void, is not supported: cakebear checks a cast, and can't check that"},
 		{"to an extension type", "const u: unknown = 1;\nconst n = u as i32;\nconsole.log(n);\n",
 			"which holds an extension type such as i32"},
-		{"to a Record", "const u: unknown = 1;\nconst r = u as Record<string, number>;\nconsole.log(r === r);\n",
-			"index signatures, and Record, are not supported yet"},
+		{"to a dictionary", "const u: unknown = 1;\nconst r = u as Record<string, number>;\nconsole.log(r === r);\n",
+			"which holds a { [key: string]: number }, is not supported: cakebear checks a cast, and can't check that"},
 		{"JSON.parse into a function's slot", "const f: () => void = JSON.parse(\"1\");\nf();\n",
 			"JSON.parse returns any, which cakebear doesn't lower: give its result a type"},
 	} {

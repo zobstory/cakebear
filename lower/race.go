@@ -439,7 +439,7 @@ func (u sharedUse) label(from *ast.SourceFile) string {
 // aggregateWord names the aggregate a binding of kind k holds, or is "".
 func aggregateWord(k ir.Kind) string {
 	switch k {
-	case ir.KindObject:
+	case ir.KindObject, ir.KindDict:
 		return "object"
 	case ir.KindArray:
 		return "array"

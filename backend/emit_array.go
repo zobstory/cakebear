@@ -13,12 +13,15 @@ import (
 // A method call is a call, so Go orders an element read among the calls of
 // its expression without the help ts_read gives a variable's.
 
-// goArrayType spells T[].
+// goArrayType spells T[], and a dictionary of T (emit_dict.go).
 func goArrayType(t ir.Type) (string, bool) {
 	if t.Elem == nil {
 		return "", false
 	}
 	elem, ok := goType(*t.Elem)
+	if t.Kind == ir.KindDict {
+		return "*" + rtPkg + ".Dict[" + elem + "]", ok
+	}
 	return "*" + rtPkg + ".Array[" + elem + "]", ok
 }
 

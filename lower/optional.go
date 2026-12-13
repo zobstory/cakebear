@@ -33,6 +33,9 @@ func (l *lowerer) presence(n *ast.Node) (ir.Expr, bool) {
 // string, and name one of o's properties: a shape's fields are all the
 // properties an object of it can have.
 func (l *lowerer) inExpr(n *ast.Node, b *ast.BinaryExpression) ir.Expr {
+	if l.typeOf(b.Right).Kind == ir.KindDict {
+		return l.dictHas(n, b) // dict.go
+	}
 	key := ast.SkipParentheses(b.Left)
 	if key.Kind != ast.KindStringLiteral && key.Kind != ast.KindNoSubstitutionTemplateLiteral {
 		l.failf(n, "in with a key that isn't written as a string is not supported yet")
@@ -64,6 +67,9 @@ func (l *lowerer) deleteStatement(stmt, expr *ast.Node) ([]ir.Stmt, bool) {
 	target := ast.SkipParentheses(expr.AsDeleteExpression().Expression)
 	if l.envWrite(stmt, target) { // env.go
 		return nil, true
+	}
+	if out, ok := l.dictDelete(stmt, target); ok { // dict.go
+		return out, true
 	}
 	if target.Kind != ast.KindPropertyAccessExpression || target.AsPropertyAccessExpression().QuestionDotToken != nil {
 		l.failf(stmt, "delete of anything but an object's property, o.p, is not supported yet")

@@ -93,7 +93,7 @@ func inspectable(t ir.Type, seen map[*ir.Shape]bool) bool {
 		ir.KindInt32, ir.KindInt64, ir.KindUint32, ir.KindUint64, ir.KindFloat32, ir.KindBase64,
 		ir.KindUnknown, ir.KindError: // an unknown holds only data (ir.Box)
 		return true
-	case ir.KindArray, ir.KindMaybe:
+	case ir.KindArray, ir.KindMaybe, ir.KindDict:
 		return t.Elem != nil && inspectable(*t.Elem, seen)
 	case ir.KindHost:
 		return t.Host == ir.HostURLValue || t.Host == ir.HostSearchParams // url_inspect.go

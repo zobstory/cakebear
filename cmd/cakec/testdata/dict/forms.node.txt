@@ -1,0 +1,47 @@
+eval k1 1
+eval k2 2
+{ k1: 9, k2: 2 }
+make
+eval w 3
+eval in 4
+make
+false
+eval x 5
+eval a 6
+{ k1: 9, k2: 2, x: 6 }
+{ name: 'svc', env: { HOME: '/root', PATH: '/bin', 'A B': 'c' } } {"name":"svc","env":{"HOME":"/root","PATH":"/bin","A B":"c"}}
+undefined undefined /root
+{
+  name: 'svc',
+  env: { HOME: '/root', PATH: '/bin', 'A B': 'c' },
+  tags: { on: true }
+}
+[ { a: 1 }, { b: 2 } ] true false
+{ x: 2, y: 1 }
+1 null x undefined true true dflt dflt
+1 undefined { a: 1 }
+2 none:Ann true false false false
+3 fallback Ann m
+3 undefined -1
+both
+undefined
+Ann
+1 undefined true
+{} {} {"d":{},"e":[{}]}
+{
+  alpha: 'aaaaaaaaaaaaaaaaaaaa',
+  beta: 'bbbbbbbbbbbbbbbbbbbbbbbb',
+  gamma: 'cccccccccccccccccccc',
+  'de-lta': 'd'
+}
+{
+  '0': 8,
+  '7': 6,
+  '': 1,
+  'a b': 2,
+  '1.5': 7,
+  '-1': 4,
+  '01': 5,
+  '1e+21': 9
+}
+8 2

@@ -62,6 +62,13 @@ func inspectStmt(s Stmt, visit func(node any)) {
 	case *ForOf:
 		inspectExpr(s.Array, visit)
 		inspectStmts(s.Body, visit)
+	case *DictSet:
+		inspectExpr(s.Dict, visit)
+		inspectExpr(s.Key, visit)
+		inspectExpr(s.Value, visit)
+	case *DictDelete:
+		inspectExpr(s.Dict, visit)
+		inspectExpr(s.Key, visit)
 	case *Throw:
 		inspectExpr(s.Value, visit)
 	case *Try:
@@ -173,6 +180,17 @@ func inspectExpr(e Expr, visit func(node any)) {
 		inspectExpr(e.Index, visit)
 	case *Decode:
 		inspectExpr(e.Value, visit)
+	case *DictLit:
+		for _, entry := range e.Entries {
+			inspectExpr(entry.Key, visit)
+			inspectExpr(entry.Value, visit)
+		}
+	case *DictGet:
+		inspectExpr(e.Dict, visit)
+		inspectExpr(e.Key, visit)
+	case *DictHas:
+		inspectExpr(e.Key, visit)
+		inspectExpr(e.Dict, visit)
 	default:
 		panic(fmt.Sprintf("ir.Inspect: no case for expression %T", e))
 	}

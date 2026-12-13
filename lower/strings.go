@@ -65,7 +65,8 @@ func (l *lowerer) template(n *ast.Node) ir.Expr {
 		if v == nil {
 			return nil
 		}
-		if v = l.stringOf(span.Expression, v, "a template literal's ${}"); v == nil {
+		// tested: Node writes "undefined" for a key a dictionary lacks.
+		if v = l.stringOf(span.Expression, tested(v), "a template literal's ${}"); v == nil {
 			return nil
 		}
 		parts = append(parts, v)

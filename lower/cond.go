@@ -127,6 +127,7 @@ func (l *lowerer) coalesce(n *ast.Node) ir.Expr {
 	if x == nil || d == nil {
 		return nil
 	}
+	x = tested(x) // dict.go
 	xt := x.ExprType()
 	if xt == ir.Unknown {
 		// Tested as it is (D5), and so is the whole: the checker's type for
@@ -185,6 +186,8 @@ func (l *lowerer) chain(n *ast.Node) ir.Expr {
 	l.chaining[n] = true
 	defer delete(l.chaining, n)
 	defer delete(l.held, head)
+	read := readAs(h) // a maybe read as its value is tested as the maybe (dict.go)
+	h = tested(h)
 	ht := h.ExprType()
 	if ht.Kind != ir.KindMaybe {
 		// `?.` on a value that can't be empty is `.`.
@@ -194,10 +197,25 @@ func (l *lowerer) chain(n *ast.Node) ir.Expr {
 	// The chain is a maybe of its last link, or an unknown when that is one,
 	// which holds undefined itself.
 	t := l.typeOf(n)
+	if use := t; read != nil && storable(t) && t.Kind != ir.KindMaybe && t != ir.Unknown {
+		// The checker types the chain as its last link, the head never
+		// undefined to it: the chain is a read used as its value in turn.
+		if v := l.chainFrom(n, head, h, ir.MaybeOf(t)); v != nil {
+			return &ir.Unwrap{Value: v, Typ: use, Missing: read.Missing, Span: l.span(n)}
+		}
+		return nil
+	}
 	if t.Kind != ir.KindMaybe && t != ir.Unknown {
 		l.failf(n, "this optional chain has a type the backend cannot represent yet%s", l.reason())
 		return nil
 	}
+	return l.chainFrom(n, head, h, t)
+}
+
+// chainFrom is chain for h, the chain's head lowered, a maybe, and t, the
+// chain's type.
+func (l *lowerer) chainFrom(n, head *ast.Node, h ir.Expr, t ir.Type) ir.Expr {
+	ht := h.ExprType()
 	return l.hold(h, func(held func() ir.Expr) ir.Expr {
 		l.held[head] = &ir.Unwrap{Value: held(), Typ: *ht.Elem, Span: h.ExprSpan()}
 		inner := l.exprOf(n)
@@ -289,6 +307,9 @@ func writtenAs(x ir.Expr) ir.Type {
 	if get, ok := x.(*ir.IndexGet); ok && get.OrUndefined {
 		return *get.Array.ExprType().Elem
 	}
+	if get, ok := x.(*ir.DictGet); ok {
+		return *get.Dict.ExprType().Elem // a dictionary's read may be undefined too
+	}
 	return x.ExprType()
 }
 
@@ -340,6 +361,8 @@ func (l *lowerer) coalesceAssign(stmt, expr *ast.Node) ([]ir.Stmt, bool) {
 		set = &ir.FieldSet{Object: get.Object, Field: get.Field, Value: d, Span: l.span(stmt)}
 	case *ir.IndexGet:
 		set = &ir.IndexSet{Array: get.Array, Index: get.Index, Value: d, Span: l.span(stmt)}
+	case *ir.DictGet:
+		set = &ir.DictSet{Dict: get.Dict, Key: get.Key, Value: d, Span: l.span(stmt)}
 	default:
 		name, module := l.ref(b.Left)
 		set = &ir.Assign{Name: name, Module: module, Value: d, Span: l.span(stmt)}

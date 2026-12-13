@@ -1,0 +1,19 @@
+{ '2': 2, '10': 1, ann: 3, bob: 5, cy: 7, dee: 9 }
+{"2":2,"10":1,"ann":3,"bob":5,"cy":7,"dee":9}
+3 5 undefined
+5
+true false true true
+{ '2': 2, '10': 1, cy: 7, dee: 9 }
+no such key
+falsy
+8
+-1 7
+40
+{ a: 3, b: 1, c: 1 }
+1 Ann undefined
+30
+undefined 7
+2 c undefined { a: { b: 'c' } }
+3 one { '1': 'one', '2': 'two', '3': 'three' } true
+{ computed: true, ['__proto__']: false, plain: true }
+4 x undefined
