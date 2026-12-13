@@ -1,0 +1,26 @@
+12 circle of 2 circle
+{ kind: 'circle', r: 2 }
+9 square 3 square
+{ kind: 'square', side: 3 }
+10 rect 2x5 rect
+{ kind: 'rect', w: 2, h: 5 }
+[
+  { kind: 'circle', r: 2 },
+  { kind: 'square', side: 3 },
+  { kind: 'rect', w: 2, h: 5 }
+]
+[{"kind":"circle","r":2},{"kind":"square","side":3},{"kind":"rect","w":2,"h":5}]
+true true false
+rect
+[ 'ok 2', 'err odd 3' ]
+4
+[ 'Tom meows true', 'Rex barks false' ]
+3
+undefined circle
+4 { kind: 'b', n: 4 }
+[ 'note n', 'bare 2', 'mark true', 'note undefined' ] [
+  { id: 1, note: 'n' },
+  { id: 2 },
+  { id: 3, mark: true },
+  { id: 4, note: undefined }
+]

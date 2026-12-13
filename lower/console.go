@@ -108,6 +108,15 @@ func unprintable(t ir.Type, seen map[*ir.Shape]bool) string {
 		if t.Elem != nil {
 			return unprintable(*t.Elem, seen)
 		}
+	case ir.KindUnion:
+		if seen == nil {
+			seen = map[*ir.Shape]bool{}
+		}
+		for _, m := range t.Union.Members {
+			if what := unprintable(ir.ObjectOf(m), seen); what != "" {
+				return what
+			}
+		}
 	case ir.KindObject:
 		if t.Shape == nil || seen[t.Shape] {
 			return ""

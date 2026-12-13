@@ -12,15 +12,11 @@ func TestPromiseRefusals(t *testing.T) {
 	t.Parallel()
 	const fns = "async function n(): Promise<number> {\n  return 1;\n}\nasync function s(): Promise<string> {\n  return \"s\";\n}\n"
 	for _, tt := range []struct{ name, src, want string }{
-		{"allSettled", "Promise.allSettled([n()]);\n", "Promise.allSettled is not supported yet"},
 		{"rejecting with what lowering refuses", "function f(): Promise<number> {\n  return Promise.reject(Math.random());\n}\n", "only calls to a function by name are supported yet"},
 		{"any", "const p = Promise.any([n()]);\n", "Promise.any is not supported yet"},
 		{"then", "n().then((v) => {});\n", "promise methods such as .then are not supported yet"},
 		{"catch", "n().catch(() => {});\n", "promise methods such as .catch are not supported yet"},
 		{"finally", "n().finally(() => {});\n", "promise methods such as .finally are not supported yet"},
-		{"a tuple of values", "console.log(await Promise.all([n(), s()]));\n",
-			"Promise.all of promises of different types, held whole, is not supported yet: destructure it"},
-		{"a tuple bound to a name", "const t = await Promise.all([n(), s()]);\n", "Promise.all of promises of different types, held whole, is not supported yet"},
 		{"race of different types", "console.log(await Promise.race([n(), s()]));\n",
 			"Promise.race of promises of different types is not supported yet"},
 		{"race of none", "const u = await Promise.race([]);\n", "Promise.race of an empty array literal"},

@@ -436,6 +436,8 @@ func goType(t ir.Type) (string, bool) {
 		return goPromiseType(t)
 	case ir.KindObject:
 		return goObjectType(t.Shape)
+	case ir.KindUnion:
+		return rtPkg + ".Object", true
 	case ir.KindArray, ir.KindDict:
 		return goArrayType(t)
 	case ir.KindMaybe:

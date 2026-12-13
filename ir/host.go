@@ -37,7 +37,15 @@ const (
 	HostPromiseResolve   // Promise.resolve(v) of a value
 	HostPromiseReject    // Promise.reject(reason)
 	HostPromiseAllOf     // Promise.all([pa, pb, …]) of promises of different types: a promise of nothing
-	HostPromiseValue     // the value of Recv, a promise HostPromiseAllOf has seen fulfilled
+	HostPromiseValue     // the value of Recv, a promise HostPromiseAllOf or AllInto has seen fulfilled
+	// HostPromiseAllSettled is Promise.allSettled(ps) (S2 plan D7): Args are
+	// ps and two functions, making a fulfilled value's result and a
+	// rejection's, each a member of the union the results are.
+	HostPromiseAllSettled
+	// HostPromiseAllInto is Promise.all([pa, pb, …]) of promises of
+	// different types, held whole: Args are a function making the tuple of
+	// their values, read with HostPromiseValue, and then the promises.
+	HostPromiseAllInto
 	// The URL Standard's URL and URLSearchParams, and AbortSignal.timeout
 	// (S1 plan D6, D2; url.go).
 	HostNewURL             // new URL(input, base?): base a string or a URL
@@ -113,8 +121,10 @@ func (o HostOp) String() string {
 		return "Headers.delete"
 	case HostHeadersSetCookies:
 		return "Headers.getSetCookie"
-	case HostPromiseAll, HostPromiseAllValues, HostPromiseAllOf:
+	case HostPromiseAll, HostPromiseAllValues, HostPromiseAllOf, HostPromiseAllInto:
 		return "Promise.all"
+	case HostPromiseAllSettled:
+		return "Promise.allSettled"
 	case HostPromiseRace:
 		return "Promise.race"
 	case HostPromiseResolve:

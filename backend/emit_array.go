@@ -178,6 +178,13 @@ func unjoinable(t ir.Type) string {
 			return "it has no element type"
 		}
 		return unjoinable(*t.Elem)
+	case ir.KindUnion:
+		for _, m := range t.Union.Members {
+			if why := unjoinable(ir.ObjectOf(m)); why != "" {
+				return why
+			}
+		}
+		return ""
 	case ir.KindObject:
 		if t.IsTuple() {
 			return "a tuple of differing types is not joined yet"

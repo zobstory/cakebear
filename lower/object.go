@@ -109,6 +109,9 @@ func (l *lowerer) shapeOf(t *checker.Type) (ir.Type, string) {
 			return ir.Invalid, why
 		}
 		ft := l.typeFromType(c.GetTypeOfSymbol(prop))
+		if name == "reason" && settledRejection(t) {
+			ft, l.why = ir.Unknown, "" // the library types it any (union.go)
+		}
 		if !storable(ft) {
 			why := "property `" + name + "` has a type the backend cannot represent yet"
 			if l.why != "" {
@@ -216,6 +219,11 @@ func (l *lowerer) objectLit(n *ast.Node) ir.Expr {
 	if t.Kind == ir.KindDict {
 		return l.dictLit(n, t) // dict.go
 	}
+	if t.Kind == ir.KindUnion {
+		if t = l.memberFor(n, l.contextualType(n), t); t == ir.Invalid { // union.go
+			return nil
+		}
+	}
 	if t.Kind != ir.KindObject {
 		t = l.typeOf(n)
 	}
@@ -292,6 +300,9 @@ func (l *lowerer) fieldGet(n *ast.Node) (ir.Expr, bool) {
 	access := n.AsPropertyAccessExpression()
 	if v, ok := l.tupleMember(n); ok { // tuple.go
 		return v, true
+	}
+	if t := l.typeOf(access.Expression); t.Kind == ir.KindUnion {
+		return l.unionGet(n, t), true // union.go
 	}
 	recv, i, ok := l.field(access)
 	if !ok {
@@ -380,7 +391,7 @@ func extraFields(has, want *ir.Shape) string {
 // where an exact flow matters.
 func holdsObject(t ir.Type, seen map[*ir.Shape]bool) bool {
 	switch t.Kind {
-	case ir.KindObject, ir.KindDict: // a dictionary is held to its slot's type too
+	case ir.KindObject, ir.KindDict, ir.KindUnion: // a dictionary is held to its slot's type too
 		return true
 	case ir.KindArray, ir.KindPromise, ir.KindMaybe:
 		return t.Elem != nil && holdsObject(*t.Elem, seen)

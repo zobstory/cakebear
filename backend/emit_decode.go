@@ -22,6 +22,7 @@ type decoding struct {
 	decoders     map[string]string
 	decoderDecls []string
 	decoded      map[*ir.Shape]bool
+	unionHelpers map[string]string // emit_union.go: each declared once
 }
 
 func (e *emitter) decode(x *ir.Decode) string {
@@ -44,14 +45,15 @@ func (e *emitter) decoderFor(t ir.Type) string {
 		return rtPkg + ".DecodeError"
 	}
 	goT, _ := goType(t)
-	if name, ok := e.decoders[goT]; ok {
+	key := decoderKey(t, goT)
+	if name, ok := e.decoders[key]; ok {
 		return name
 	}
 	if e.decoders == nil {
 		e.decoders = map[string]string{}
 	}
 	name := "ts_decode" + strconv.Itoa(len(e.decoders))
-	e.decoders[goT] = name // before the body: a shape may reach itself
+	e.decoders[key] = name // before the body: a shape may reach itself
 	head := fmt.Sprintf("func %s(v any, at *%s.DecodePath) %s {\n", name, rtPkg, goT)
 	var body string
 	switch t.Kind {
@@ -67,11 +69,28 @@ func (e *emitter) decoderFor(t ir.Type) string {
 		} else {
 			body = e.shapeDecoder(t.Shape, goT)
 		}
+	case ir.KindUnion:
+		body = e.unionDecoder(t.Union) // emit_union.go
 	default:
 		body = "\tpanic(\"cakebear: no decoder for " + t.String() + "\")\n"
 	}
 	e.decoderDecls = append(e.decoderDecls, head+body+"}\n\n")
 	return name
+}
+
+// decoderKey names t's decoder: its Go spelling, but for a union, and what
+// holds one. Every union is the runtime's Object in Go, and each decodes
+// by its own tag.
+func decoderKey(t ir.Type, goT string) string {
+	switch t.Kind {
+	case ir.KindUnion:
+		return "union " + strconv.Itoa(t.Union.ID)
+	case ir.KindMaybe, ir.KindArray, ir.KindDict:
+		if t.Elem != nil {
+			return strconv.Itoa(int(t.Kind)) + " of " + decoderKey(*t.Elem, goT)
+		}
+	}
+	return goT
 }
 
 // wantOf is what a type wants, in a mismatch's message.
@@ -85,7 +104,7 @@ func wantOf(t ir.Type) string {
 		return "a boolean"
 	case ir.KindArray:
 		return "an array"
-	case ir.KindObject, ir.KindDict:
+	case ir.KindObject, ir.KindDict, ir.KindUnion:
 		if t.IsTuple() {
 			return "an array"
 		}

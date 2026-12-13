@@ -97,6 +97,16 @@ func inspectable(t ir.Type, seen map[*ir.Shape]bool) bool {
 		return t.Elem != nil && inspectable(*t.Elem, seen)
 	case ir.KindHost:
 		return t.Host == ir.HostURLValue || t.Host == ir.HostSearchParams // url_inspect.go
+	case ir.KindUnion:
+		if seen == nil {
+			seen = map[*ir.Shape]bool{}
+		}
+		for _, m := range t.Union.Members {
+			if !inspectable(ir.ObjectOf(m), seen) {
+				return false
+			}
+		}
+		return true
 	case ir.KindObject:
 		if t.Shape == nil {
 			return false

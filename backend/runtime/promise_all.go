@@ -116,3 +116,60 @@ func (p *Promise[T]) Value() T {
 	}
 	return p.value
 }
+
+// PromiseAllSettled is `Promise.allSettled(ps)`: a result for each of ps,
+// in ps's order, once every one has settled, fulfilled's of its value or
+// rejected's of its reason. It never rejects, and a rejection it reports
+// is handled (s1-node R34). The backend passes the two, which make the
+// program's own objects, as the functions the backend emits: each takes
+// its domain first.
+func PromiseAllSettled[T, R any](d *Domain, ps *Array[*Promise[T]], fulfilled func(*Domain, T) R, rejected func(*Domain, any) R) *Promise[*Array[R]] {
+	out := &Promise[*Array[R]]{settlement: settlement{d: d}}
+	n := len(ps.items)
+	if n == 0 {
+		out.resolve(NewArray[R]()) // at once (R21)
+		return out
+	}
+	results := make([]R, n)
+	left := n
+	for i, p := range ps.items {
+		p.checkDomain(d)
+		p.then(func() {
+			if p.reason != nil {
+				results[i] = rejected(d, p.reason.V)
+			} else {
+				results[i] = fulfilled(d, p.value)
+			}
+			if left--; left == 0 {
+				out.resolve(NewArray(results...))
+			}
+		})
+	}
+	return out
+}
+
+// PromiseAllInto is `Promise.all([pa, pb, …])` of promises of different
+// types, held whole: it settles as Promise.all would, with what build
+// makes of their values, the program's tuple, once all are fulfilled.
+func PromiseAllInto[T any](d *Domain, build func(*Domain) T, ps ...Pending) *Promise[T] {
+	out := &Promise[T]{settlement: settlement{d: d}}
+	if len(ps) == 0 {
+		out.resolve(build(d))
+		return out
+	}
+	left := len(ps)
+	for _, p := range ps {
+		s := p.settlementOf()
+		s.checkDomain(d)
+		s.then(func() {
+			if s.reason != nil {
+				out.reject(s.reason)
+				return
+			}
+			if left--; left == 0 {
+				out.resolve(build(d))
+			}
+		})
+	}
+	return out
+}

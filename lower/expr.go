@@ -75,7 +75,7 @@ func (l *lowerer) exprOf(n *ast.Node) ir.Expr {
 		name, module := l.ref(n)
 		if isMaybe {
 			read := &ir.Ident{Name: name, Module: module, Stable: l.stable(n), Typ: stored, Span: l.span(n)}
-			return l.missingRead(n, narrowed(read, t, l.span(n))) // dict.go
+			return l.missingRead(n, l.narrowedRead(n, read, t)) // dict.go, union.go
 		}
 		return &ir.Ident{Name: name, Module: module, Stable: l.stable(n), Appended: l.appended(n), Typ: t, Span: l.span(n)}
 

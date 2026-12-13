@@ -8,11 +8,13 @@ import (
 
 // Promise's statics and adoption (S1 plan D5): Promise.all over an array,
 // and `const [a, b] = await Promise.all([fa(), fb()])` as a form of its
-// own, whose values may be of different types;
+// own, whose values may be of different types, as may those of one held
+// whole, a tuple (S2);
 // Promise.race; Promise.resolve and reject; and an async function's
 // `return p` and an executor's `resolve(p)` of a promise, which adopt it.
 // They run in Node's order (runtime/promise_all.go, promise_adopt.go).
-// allSettled, any, then, catch and finally stay refused (D1).
+// allSettled is union.go's (S2); any, then, catch and finally stay refused
+// (D1).
 
 // promiseStatic reports whether c calls a static of TypeScript's own
 // Promise, and which.
@@ -37,6 +39,9 @@ func (l *lowerer) promiseCall(n *ast.Node, c *ast.CallExpression) (ir.Expr, bool
 	var args []*ast.Node
 	if c.Arguments != nil {
 		args = c.Arguments.Nodes
+	}
+	if name == "allSettled" && len(args) == 1 {
+		return l.allSettled(n, args[0], l.calleeCaret(l.span(n), n)), true // union.go
 	}
 	if name != "all" && name != "race" && name != "resolve" && name != "reject" {
 		l.failf(n, "Promise.%s is not supported yet", name)
@@ -92,6 +97,9 @@ func (l *lowerer) promiseCall(n *ast.Node, c *ast.CallExpression) (ir.Expr, bool
 		// its elements are promises of one type, an array of them.
 		if name == "all" && dropped(n) {
 			return l.promiseAllOf(n, args[0], span)
+		}
+		if t := l.typeOf(n); name == "all" && t.Kind == ir.KindPromise && t.Elem.IsTuple() {
+			return l.promiseAllInto(n, args[0], t, span), true
 		}
 		if ps = l.promiseArray(n, args[0], name); ps == nil {
 			return nil, true
@@ -194,7 +202,7 @@ func (l *lowerer) promiseArray(n, literal *ast.Node, name string) ir.Expr {
 			if name == "all" {
 				l.failf(literal, "Promise.all of promises of different types, held whole, is not supported yet: destructure it, `const [a, b] = await Promise.all([…])`, or await it as a statement")
 			} else {
-				l.failf(literal, "Promise.race of promises of different types is not supported yet: what it settles with would be a union")
+				l.failf(literal, "Promise.%s of promises of different types is not supported yet: what it settles with would be a union", name)
 			}
 			return nil
 		}
@@ -241,6 +249,43 @@ func (l *lowerer) promiseAllOf(n, literal *ast.Node, span ir.Span) (ir.Expr, boo
 		call.Args = append(call.Args, v)
 	}
 	return call, true
+}
+
+// promiseAllInto lowers `Promise.all([…])` of a literal of promises of
+// different types, held whole: a promise of the tuple t holds, which the
+// runtime makes of their values once all are fulfilled. Each promise is
+// held first, in order, as Promise.all reads its array before any settles.
+func (l *lowerer) promiseAllInto(n, literal *ast.Node, t ir.Type, span ir.Span) ir.Expr {
+	all, _ := l.promiseAllOf(n, literal, span)
+	if all == nil {
+		return nil
+	}
+	call, shape := all.(*ir.HostCall), t.Elem.Shape
+	if len(call.Args) != len(shape.Fields) {
+		l.failf(literal, "Promise.all of %d promise(s) can't give %s", len(call.Args), aType(*t.Elem))
+		return nil
+	}
+	tuple := &ir.ObjectLit{Typ: *t.Elem, Span: span}
+	build := &ir.FuncLit{Result: *t.Elem, Typ: ir.FuncType(nil, *t.Elem), Span: span}
+	promises := call.Args
+	call.Op, call.Typ, call.Args = ir.HostPromiseAllInto, t, []ir.Expr{build}
+	var out ir.Expr = call
+	for i := len(promises) - 1; i >= 0; i-- {
+		p, field := promises[i], shape.At(i)
+		held := &ir.Ident{Name: l.tempName("all"), Stable: true, Typ: p.ExprType(), Span: p.ExprSpan()}
+		var v ir.Expr = &ir.HostCall{Op: ir.HostPromiseValue, Recv: held, Typ: *p.ExprType().Elem, Span: p.ExprSpan()}
+		if v = into(v, shape.Fields[field].Type); !v.ExprType().Equal(shape.Fields[field].Type) {
+			l.failf(literal.AsArrayLiteralExpression().Elements.Nodes[i], "Promise.all's value %d, %s, held as %s is not supported yet", i, aType(*p.ExprType().Elem), aType(shape.Fields[field].Type))
+			return nil
+		}
+		tuple.Fields = append([]ir.FieldInit{{Field: field, Value: v, Span: p.ExprSpan()}}, tuple.Fields...)
+		build.Captures = append([]ir.Capture{{Name: held.Name, Type: held.Typ}}, build.Captures...)
+		again := *held
+		call.Args = append(call.Args[:1], append([]ir.Expr{&again}, call.Args[1:]...)...)
+		out = &ir.Let{Name: held.Name, Value: p, Body: out, Span: p.ExprSpan()}
+	}
+	build.Body = []ir.Stmt{&ir.Return{Value: tuple, Span: span}}
+	return out
 }
 
 // allDestructured lowers `const [a, b] = await Promise.all([fa(), fb()])`:

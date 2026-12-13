@@ -81,6 +81,7 @@ type lowerer struct {
 	// is lowered, to its tested value, and chaining marks the chain's last
 	// link, which then lowers as a plain one (cond.go).
 	held     map[*ast.Node]ir.Expr
+	switches map[*ast.Node]*switched // the switches being lowered (switch.go)
 	chaining map[*ast.Node]bool
 }
 
@@ -325,6 +326,9 @@ func (l *lowerer) stmt(n *ast.Node) []ir.Stmt {
 
 	case ast.KindBreakStatement, ast.KindContinueStatement:
 		return l.jump(n)
+
+	case ast.KindSwitchStatement:
+		return l.switchStmt(n) // switch.go
 
 	case ast.KindThrowStatement, ast.KindTryStatement:
 		return l.errorStmt(n) // errors.go

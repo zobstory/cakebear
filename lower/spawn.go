@@ -70,6 +70,15 @@ func heldHost(t ir.Type, seen map[*ir.Shape]bool) string {
 		if t.Elem != nil {
 			return heldHost(*t.Elem, seen)
 		}
+	case ir.KindUnion:
+		if seen == nil {
+			seen = map[*ir.Shape]bool{}
+		}
+		for _, m := range t.Union.Members {
+			if h := heldHost(ir.ObjectOf(m), seen); h != "" {
+				return h
+			}
+		}
 	case ir.KindObject:
 		if t.Shape == nil || seen[t.Shape] {
 			return ""

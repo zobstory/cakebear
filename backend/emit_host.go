@@ -84,7 +84,7 @@ func (e *emitter) typ(t ir.Type, at ir.Span) string {
 
 func mentionsRuntime(t ir.Type) bool {
 	switch t.Kind {
-	case ir.KindHost, ir.KindFunc, ir.KindPromise, ir.KindObject, ir.KindArray, ir.KindMaybe, ir.KindDict:
+	case ir.KindHost, ir.KindFunc, ir.KindPromise, ir.KindObject, ir.KindArray, ir.KindMaybe, ir.KindDict, ir.KindUnion:
 		return true
 	}
 	return false

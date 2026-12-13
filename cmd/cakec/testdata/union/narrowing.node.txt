@@ -1,0 +1,22 @@
+[ 'round', 'sq 2', 'rect 3' ]
+[ 'circle', 'square' ]
+{ kind: 'circle', r: 1 } { kind: 'square', side: 2 }
+1
+1
+{
+  id: 1,
+  shape: { kind: 'square', side: 2 },
+  last: { kind: 'rect', w: 1, h: 2 }
+} {"id":1,"shape":{"kind":"square","side":2},"last":{"kind":"rect","w":1,"h":2}}
+3
+[ 'no label', 'L', 'no label' ]
+{ kind: 'circle', r: 1 }
+null
+circle
+1
+square
+2
+[ 'A', 'B C' ]
+2 undefined
+4
+[ { kind: 'circle', r: 1 }, { kind: 'square', side: 2 } ]

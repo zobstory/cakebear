@@ -1,0 +1,20 @@
+6 {
+  kind: 'node',
+  left: { kind: 'leaf', value: 1 },
+  right: {
+    kind: 'node',
+    left: { kind: 'leaf', value: 2 },
+    right: { kind: 'leaf', value: 3 }
+  }
+}
+{"kind":"node","left":{"kind":"leaf","value":1},"right":{"kind":"node","left":{"kind":"leaf","value":2},"right":{"kind":"leaf","value":3}}}
+3
+{ type: 'key', key: 'a', extra: true } a
+[ 'wheel' ] -3
+[
+  { type: 'click', x: 1, y: 2 },
+  { type: 'key', key: 'a', extra: true },
+  { type: 'wheel', dy: -3 }
+]
+[ '1', 'e' ]
+z

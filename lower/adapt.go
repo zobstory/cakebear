@@ -20,6 +20,7 @@ func (l *lowerer) fit(n *ast.Node, v ir.Expr) ir.Expr {
 	}
 	v = l.decodeAny(n, v) // cast.go
 	v = l.widened(n, v)
+	v = widenedInto(v, l.slotType(n)) // union.go
 	v = l.wrapped(n, v)
 	if v = l.boxed(n, v); v == nil { // errors.go
 		return nil
@@ -107,7 +108,7 @@ func (l *lowerer) slotOf(ct *checker.Type) ir.Type {
 			return sym != nil && sym.Name() == "PromiseLike" && sym.Flags()&ast.SymbolFlagsInterface != 0 && onlyInBundledLib(sym, "")
 		})
 		if len(members) < len(ct.Types()) {
-			return l.unionOf(members)
+			return l.unionOf("", members)
 		}
 	}
 	return l.typeFromType(ct)

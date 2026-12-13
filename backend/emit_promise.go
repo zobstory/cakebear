@@ -24,6 +24,10 @@ func (e *emitter) promiseCall(x *ir.HostCall) (string, bool) {
 		fn = "PromiseResolve"
 	case ir.HostPromiseAllOf:
 		fn = "PromiseAllOf"
+	case ir.HostPromiseAllSettled:
+		fn = "PromiseAllSettled"
+	case ir.HostPromiseAllInto:
+		fn = "PromiseAllInto"
 	case ir.HostPromiseReject:
 		e.usesRuntime = true
 		elem, ok := goElem(x.Typ)

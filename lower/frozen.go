@@ -74,7 +74,16 @@ func (l *lowerer) deepReadonly(t *checker.Type, seen map[*checker.Type]bool) str
 	if checker.IsTupleType(t) {
 		return l.tupleReadonly(t, seen) // tuple.go
 	}
-	switch it := l.typeFromType(t); it.Kind {
+	it := l.typeFromType(t)
+	if members := objectMembers(t); len(members) > 1 && (it.Kind == ir.KindUnion || it.Kind == ir.KindObject) {
+		for _, m := range members { // each member, and not what they share (union.go)
+			if why := l.deepReadonly(m, seen); why != "" {
+				return why
+			}
+		}
+		return ""
+	}
+	switch it.Kind {
 	case ir.KindMaybe:
 		// Frozen when what it may hold is; null and undefined are values.
 		return l.deepReadonly(l.checker.GetNonNullableType(t), seen)
@@ -144,7 +153,7 @@ func (l *lowerer) fresh(n *ast.Node) string {
 		t = *t.Elem // a maybe object is an object, held elsewhere or not
 	}
 	switch t.Kind {
-	case ir.KindObject, ir.KindArray, ir.KindDict:
+	case ir.KindObject, ir.KindArray, ir.KindDict, ir.KindUnion:
 	default:
 		return ""
 	}
@@ -209,6 +218,9 @@ func (l *lowerer) readonlyFlow(src, dst *checker.Type, seen map[[2]*checker.Type
 	}
 	seen[[2]*checker.Type{src, dst}] = true
 	c := l.checker
+	if why, ok := l.unionFlow(src, dst, seen); ok { // union.go
+		return why
+	}
 	kind := l.typeFromType(dst).Kind
 	if l.typeFromType(src).Kind != kind {
 		return ""
