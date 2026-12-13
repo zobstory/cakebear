@@ -122,6 +122,10 @@ func (e *jsonEncoder) value(v any, via jsonKey) {
 	case *URLSearchParams:
 		e.buf = append(e.buf, "{}"...)
 	case Object:
+		if t, ok := tupleOf(x); ok {
+			t.appendJSON(e, via) // tuple.go
+			return
+		}
 		e.object(x, via)
 	case jsonArray:
 		x.appendJSON(e, via)

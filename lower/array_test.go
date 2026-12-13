@@ -58,12 +58,11 @@ func TestArrayRefusals(t *testing.T) {
 	}{
 		{"a spread", xs + "const b: number[] = [...xs];\n", "spreading into an array literal is not supported yet"},
 		{"a hole", "const a: number[] = [1, , 2];\n", "an array literal with a hole is not supported"},
-		{"a tuple", "const t: [number, string] = [1, \"a\"];\n", "tuples are not supported yet"},
+		{"a tuple with a rest", "const t: [number, ...string[]] = [1, \"a\"];\n", "a tuple with an optional or a rest element is not supported yet"},
 		{"elements of a union", "const u: (number | string)[] = [1];\n", "its elements: a union of a string and a number is not supported yet"},
 		{"an empty literal with no slot", "console.log([]);\n", "an empty array literal needs its type from its slot"},
 		{"for…of over a string", "for (const c of \"abc\") {\n}\n", "for…of over a string is not supported yet; only over an array"},
 		{"for await", "async function f(ys: number[]): Promise<void> {\n  for await (const y of ys) {\n  }\n}\n", "for await is not supported yet"},
-		{"for…of array destructuring", "const ps: number[][] = [[1]];\nfor (const [a] of ps) {\n}\n", "array destructuring is not supported yet"},
 		{"for…of over an existing variable", xs + "let x: number = 0;\nfor (x of xs) {\n}\n", "a for…of loop needs its own const or let"},
 		{"a method refused by name", xs + "const ys: number[] = xs.concat(xs);\n", "the array method concat is not supported yet"},
 		{"push as a value", xs + "console.log(xs.push);\n", "an array's push can only be called"},

@@ -290,6 +290,9 @@ func (l *lowerer) field(access *ast.PropertyAccessExpression) (lowered ir.Expr, 
 // fieldGet lowers `obj.f` for an object obj, and reports whether n was one.
 func (l *lowerer) fieldGet(n *ast.Node) (ir.Expr, bool) {
 	access := n.AsPropertyAccessExpression()
+	if v, ok := l.tupleMember(n); ok { // tuple.go
+		return v, true
+	}
 	recv, i, ok := l.field(access)
 	if !ok {
 		return nil, false

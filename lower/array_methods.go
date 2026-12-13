@@ -207,6 +207,9 @@ func unjoinable(t ir.Type) (what, why string) {
 	case ir.KindDict:
 		return "dictionaries", " yet"
 	case ir.KindObject:
+		if t.IsTuple() {
+			return "tuples of differing types", " yet"
+		}
 		if t.Shape != nil && (t.Shape.Index("toString") >= 0 || t.Shape.Index("valueOf") >= 0) {
 			return "objects with their own toString or valueOf", ": Node calls it"
 		}

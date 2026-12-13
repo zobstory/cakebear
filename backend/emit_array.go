@@ -179,6 +179,9 @@ func unjoinable(t ir.Type) string {
 		}
 		return unjoinable(*t.Elem)
 	case ir.KindObject:
+		if t.IsTuple() {
+			return "a tuple of differing types is not joined yet"
+		}
 		if t.Shape != nil && t.Shape.Index("toString") >= 0 {
 			return "an object with its own toString"
 		}

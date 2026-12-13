@@ -140,10 +140,10 @@ Since M4 step 6 (`lower/array.go`), arrays:
 - `===` and `!==`, identity, and arrays in objects, objects in arrays, and
   arrays of arrays.
 
-Refused by name: tuples, holes, spread, a member a program adds to `Array`, an
+Refused by name: holes, spread, a member a program adds to `Array`, an
 element access on anything but an array, an index that isn't a number, and
-`for…of` over a string, with `await`, with an array pattern, or over an
-existing variable.
+`for…of` over a string, with `await`, or over an existing variable. Tuples
+and array patterns are S2 step 3's, below.
 
 Since M4 step 7 (`lower/array_methods.go`), the array methods: `map`,
 `filter`, `join`, `includes`, `indexOf`, `slice`, `sort(compare)`, `some`,
@@ -165,9 +165,10 @@ Since M4 step 8 (`lower/destructure.go`):
   `for…of` loop's variable, and a `for` loop's first clause. The value is
   evaluated once, and each name reads its field from it.
 
-Refused by name: array destructuring, rest elements, computed keys, destructuring assignment (`({ a } = o)`), and destructuring anything
-but an object (a string, an array, a `node:http` value: read `req.url`
-instead).
+Refused by name: an object pattern's rest element, computed keys, an
+object's destructuring assignment (`({ a } = o)`), and destructuring
+anything but an object, an array or a tuple (a string, a `node:http` value:
+read `req.url` instead). Array destructuring is S2 step 3's, below.
 
 Since M4 step 9 (`lower/json.go`), `JSON.stringify(value)` and
 `JSON.stringify(value, null, space)`, byte for byte as Node writes it:
@@ -383,11 +384,55 @@ holds itself, a spread into a dictionary's literal and `__proto__: v` in
 one, `d.toString` and every object's other members read by dot, `join`
 over dictionaries, calling a function straight from a read (`d[k](x)`:
 hold it in a const first, and test the key with `in`, since a missing one
-stops the program there). Of Object's statics: `Object.entries` as a
-value or with its entry held whole, and `Object.fromEntries` (both need
-tuples, S2 step 3); `Object.values`, `entries` and `hasOwn` of an object
-that isn't a dictionary; a nested pattern or a default in an entry's
-destructuring; and every other static (`assign`, `freeze`, …).
+stops the program there). Of Object's statics: `Object.values`,
+`entries` and `hasOwn` of an object that isn't a dictionary, and every
+other static (`assign`, `freeze`, …).
+
+Since S2 step 3 (`lower/tuple.go`, `backend/runtime/tuple.go`), tuples and
+array destructuring:
+- a tuple type, `[string, number]`, `readonly` or not, of any types the
+  subset holds, other tuples included. A tuple whose elements share a type,
+  `[number, number]`, is the array of them in every respect. One of
+  differing types is made by an array literal in its slot, read by a
+  literal index (`t[0]`), has its `length`, and prints and serialises as
+  the array Node has;
+- `as const` on an array literal, alone or inside an object's, typing it as
+  the tuple its elements are, and `satisfies` a tuple type;
+- array patterns, `const [a, b = d, , ...rest] = xs`, and `let`: in a
+  declaration, a parameter, a `for…of` loop's variable and a callback's
+  parameter (`pairs.map(([k, v]) => …)`), over an array or a tuple, nested
+  in each other and in object patterns. A default applies where the
+  element is undefined, and reads the names before it. An array's element
+  is the read `xs[i]`, under that read's rule: past the end it is
+  undefined where the name has a default or TypeScript types it so
+  (`noUncheckedIndexedAccess`), and stops the program otherwise (the
+  accepted differences);
+- destructuring assignment to variables, `[a, b] = [b, a]`, with holes: the
+  right side is built whole first, so it swaps;
+- `Object.entries(d)` of a dictionary as a value, an array of fresh
+  `[key, value]` pairs in V8's order, with a loop over it holding the entry
+  whole, or destructuring it with a nested pattern or a default; and
+  `Object.fromEntries(pairs)` of an array of such pairs, defining each key
+  in order, so a later pair replaces an earlier one's value in its place;
+- a checked cast into a tuple, `JSON.parse(s) as [string, number]`, and a
+  tuple inside any type a cast decodes: an array of exactly its length,
+  each element checked;
+- the race rule: a tuple is an object. A handler shares one only when it is
+  frozen: a const typed `readonly […]` down to its elements, or made `as
+  const`; and a readonly tuple can't fill a mutable slot.
+
+Refused by name: a tuple with an optional or a rest element, and an empty
+one; of a tuple of differing types, a write to an element, an index that
+isn't a literal, every array method, `for…of`, a rest element over it, a
+spread or a hole in its literal, a template's `${t}` or `"" + t`, and
+holding it in an `unknown`; destructuring a string; a default of another
+type than the array's elements, past its literal's end (`const [a, b = 4]
+= [o]`); a destructuring
+assignment with a rest element, a default, or a target that isn't a
+variable (`[xs[0], xs[1]] = …`); `Object.fromEntries` of anything but an
+array of pairs with string keys; and `Promise.all` of promises of
+different types held whole (destructure it, `const [a, b] = await
+Promise.all([…])`, as since S1).
 
 Names TypeScript allows and Go doesn't are escaped (`backend/mangle.go`):
 `$`, combining marks (an `é` written as `e` and U+0301), the joiners U+200C

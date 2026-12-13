@@ -130,6 +130,9 @@ func (c *inspector) container(v any, recurse int) string {
 	}
 	arr, isArray := v.(array)
 	obj, _ := v.(Object)
+	if t, ok := tupleOf(v); ok {
+		arr, isArray = t, true // tuple.go
+	}
 	if isArray && arr.inspectLen() == 0 {
 		return "[]" // R7: even past the depth limit
 	}

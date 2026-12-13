@@ -1,0 +1,21 @@
+default ran 3
+null 2 3
+10 20 30
+p:7
+[ 'a', undefined ] ["a",null] {"opt":["a",null]}
+5
+[ 'b', 2 ] [ 'a', 1 ] false true
+[ { a: 1 }, [ 1, 2 ], 's' ] 1 2
+a=1&b=2&c=3
+2
+[ '22', 'z26', 'a1' ]
+3 false
+{ '1': 3, ['__proto__']: 1, b: 4 } [ '1', '__proto__', 'b' ]
+{ modes: [ 'r', 'w' ], limits: [ 1, 'x' ], on: true } 2 x
+[ 'a', 1 ]
+8 l
+[ 'l', 8 ] 5
+2 3
+3
+7
+1 4

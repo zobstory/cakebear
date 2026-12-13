@@ -198,6 +198,10 @@ func inspectExpr(e Expr, visit func(node any)) {
 		inspectExpr(e.Dict, visit)
 	case *ObjectList:
 		inspectExpr(e.Object, visit)
+	case *Entries:
+		inspectExpr(e.Dict, visit)
+	case *FromEntries:
+		inspectExpr(e.Pairs, visit)
 	default:
 		panic(fmt.Sprintf("ir.Inspect: no case for expression %T", e))
 	}

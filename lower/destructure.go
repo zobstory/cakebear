@@ -11,9 +11,8 @@ import (
 // Shorthand properties and object destructuring (M4 plan D14). Both are
 // spellings of field reads and writes the IR has already: `{ x }` is
 // `{ x: x }`, and `const { x, y: b } = p` evaluates p once, into a binding of
-// its own, and reads x and y from it. Array destructuring is tuple-centric
-// and gives undefined past the end, so it waits; defaults, rest elements and
-// computed keys are refused too.
+// its own, and reads x and y from it. An array pattern is tuple.go's; an
+// object pattern's rest element and computed keys are refused.
 
 // tempName is a fresh name for a value lowering holds on to, such as the
 // object a pattern destructures. A space is in no TypeScript identifier, so
@@ -89,8 +88,7 @@ func (l *lowerer) destructure(n, pattern *ast.Node, init ir.Expr, mutable, topLe
 func (l *lowerer) bindPattern(pattern *ast.Node, source ir.Expr, mutable bool) []ir.Stmt {
 	switch pattern.Kind {
 	case ast.KindArrayBindingPattern:
-		l.failf(pattern, "array destructuring is not supported yet")
-		return nil
+		return l.bindArray(pattern, source, mutable) // tuple.go
 	case ast.KindObjectBindingPattern:
 	default:
 		l.invalidf(pattern, "%s is not a binding pattern", describeKind(pattern.Kind))

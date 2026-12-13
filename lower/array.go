@@ -38,9 +38,14 @@ func (l *lowerer) arrayLit(n *ast.Node) ir.Expr {
 	if ct := l.contextualType(n); ct != nil {
 		t = elemOfMaybe(l.slotOf(ct)) // a maybe's slot takes it wrapped
 	}
+	if t.IsTuple() {
+		return l.tupleLit(n, t) // tuple.go
+	}
 	own := t.Kind != ir.KindArray // an unknown's slot, say: the literal's own type
 	if own {
-		t = l.typeOf(n)
+		if t = l.typeOf(n); t.IsTuple() {
+			return l.tupleLit(n, t)
+		}
 	}
 	elems := n.AsArrayLiteralExpression().Elements.Nodes
 	if t.Kind != ir.KindArray {
@@ -100,6 +105,8 @@ func (l *lowerer) elementGet(n *ast.Node) ir.Expr {
 	}
 	if t := l.typeOf(access.Expression); t == ir.String || t == ir.Base64 {
 		return l.stringIndex(n, access)
+	} else if t.IsTuple() {
+		return l.tupleGet(n, access) // tuple.go
 	}
 	arr, index, ok := l.element(n, access)
 	if !ok {
@@ -143,6 +150,9 @@ func (l *lowerer) element(n *ast.Node, access *ast.ElementAccessExpression) (arr
 	case t == ir.String || t == ir.Base64:
 		l.failf(n, "writing a string's element is not supported: a string can't be changed")
 		return nil, nil, false
+	case t.IsTuple():
+		l.failf(n, "writing an element of %s is not supported yet: its elements have different types", t)
+		return nil, nil, false
 	case t.Kind != ir.KindArray:
 		l.failf(n, "an element access on %s is not supported yet; an object's property is read by its name", aType(t))
 		return nil, nil, false
@@ -167,6 +177,9 @@ func (l *lowerer) element(n *ast.Node, access *ast.ElementAccessExpression) (arr
 func (l *lowerer) arrayMember(access *ast.PropertyAccessExpression) (name string, ok bool) {
 	if l.typeOf(access.Expression).Kind != ir.KindArray {
 		return "", false
+	}
+	if access.Name().Text() == "length" && checker.IsTupleType(l.checker.GetTypeAtLocation(access.Expression)) {
+		return "length", true // a tuple's own, which no lib declares
 	}
 	if sym := l.checker.GetSymbolAtLocation(access.Name()); !onlyInBundledLib(sym, "") {
 		l.failf(access.Name(), "%s is added to Array outside TypeScript's libs, which is not supported", access.Name().Text())
@@ -204,6 +217,9 @@ func (l *lowerer) arrayCall(n *ast.Node, c *ast.CallExpression) (ir.Expr, bool) 
 		return nil, false
 	}
 	access := c.Expression.AsPropertyAccessExpression()
+	if _, tuple := l.tupleMember(c.Expression); tuple { // tuple.go: refused
+		return nil, true
+	}
 	name, ok := l.arrayMember(access)
 	if !ok {
 		return nil, false

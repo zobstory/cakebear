@@ -218,8 +218,7 @@ func (l *lowerer) typeFromType(t *checker.Type) ir.Type {
 		case l.checker.IsArrayType(t):
 			return l.arrayType(t)
 		case checker.IsTupleType(t):
-			l.because("tuples are not supported yet")
-			return ir.Invalid
+			return l.tupleType(t) // tuple.go
 		case l.isObjectType(t):
 			return l.objectType(t)
 		}
@@ -247,12 +246,8 @@ func (l *lowerer) function(n *ast.Node) *ir.Func {
 	if decl.Parameters != nil {
 		for _, p := range decl.Parameters.Nodes {
 			param := p.AsParameterDeclaration()
-			switch {
-			case param.Name() == nil:
+			if param.Name() == nil {
 				l.invalidf(p, "a parameter with no name")
-				continue
-			case param.Name().Kind == ast.KindArrayBindingPattern:
-				l.failf(p, "array destructuring is not supported yet")
 				continue
 			}
 			t := l.signatureParam(p)

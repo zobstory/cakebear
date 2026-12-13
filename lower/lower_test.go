@@ -98,7 +98,7 @@ func TestRefusesUnsupportedConstructs(t *testing.T) {
 		want string
 	}{
 		{"class", "class C { }\n", "class declaration"},
-		{"tuple type", "const a: [number] = [1];\n", "cannot represent yet"},
+		{"tuple type", "const a: [number, string?] = [1];\n", "cannot represent yet"},
 		{"var", "var x: number = 1;\n", "`var` is not supported"},
 		{"loose equality", "const b: boolean = 1 == 1;\n", "loose equality"},
 		{"mixed concat", "const s: string = \"a\" + 1;\n", "write a template literal"},

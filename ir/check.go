@@ -142,6 +142,10 @@ func (p *Program) checkNode(node any) error {
 		return checkAppend(n)
 	case *DictLit, *DictGet, *DictHas, *DictSet, *DictDelete, *ObjectList:
 		return checkDictNode(n) // dict.go
+	case *Entries:
+		return checkEntries(n.Dict.ExprType(), n.Typ) // tuple.go
+	case *FromEntries:
+		return checkEntries(n.Typ, n.Pairs.ExprType())
 	case *ForOf:
 		elem, err := elemOf(n.Array.ExprType())
 		if err == nil && !n.Type.Equal(elem) {

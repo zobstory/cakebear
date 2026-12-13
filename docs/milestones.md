@@ -105,8 +105,8 @@ Step 2, listing a dictionary and JSON into one, is done (D4, D15, D18):
   live dictionary is 11 times cheaper than building pairs, and right only
   while the body doesn't write; this form costs two arrays and is right
   always. The walk is the performance track's.
-- **Tuples wait for step 3:** an entry held whole, `Object.entries` as a
-  value, and `Object.fromEntries`, each refused by name. So D18's
+- **Tuples waited for step 3:** an entry held whole, `Object.entries` as a
+  value, and `Object.fromEntries` were each refused by name here. So D18's
   `fromEntries` moved from this step to that one.
 - **A checked cast into a dictionary** (S1's D4 over S2's type):
   `ir.Decodable` admits a dictionary of what it admits, and the decoder is
@@ -124,6 +124,70 @@ Step 2, listing a dictionary and JSON into one, is done (D4, D15, D18):
   red: `hasOwn` emitted as `in`, and lowered as it; the loop's counter
   never advancing; values listed as keys; decoded keys assigned rather
   than defined; a decode path losing its key.
+
+Step 3, tuples, `as const` and array destructuring, is done (D6, D18):
+- **The type.** A tuple whose elements share a type is `ir.ArrayOf` it:
+  nothing downstream knows it was a tuple. One of differing types is an
+  object of a **tuple shape** (`ir/tuple.go`): a field per position, named
+  by the position, so its struct, literal, reads, copy across domains and
+  decoder are an object's. The fields are sorted by name, so position 10
+  comes before position 2, and `Shape.At` maps a position to its field.
+- **At run time it is an array** (`backend/runtime/tuple.go`): its key
+  table is a tuple's (`NewTupleLayout`), and the inspector and
+  JSON.stringify read one through the interface they read an array by. So
+  it prints grouped past six elements, numbers aligned as numbers, and an
+  undefined element serialises as null, as Node's array does.
+- **What a tuple of differing types does:** a literal in its slot, `t[0]`
+  by a literal index, `t.length` on a name, a flow, and patterns. Nothing
+  writes one, and every array method, `for…of` and a computed index are
+  refused by name, since each would need a value of a union of the
+  elements' types (the mixed-unions question at the end of step 6).
+  Holding one in an `unknown` is refused too: unboxed, it would have to
+  narrow as an array.
+- **`as const`** freezes nothing in Node (R16), and needed no lowering of
+  its own: the checker types the literal a readonly tuple, and the literal
+  fills that type. The race rule reads a tuple type's own `readonly`
+  (`tupleReadonly`, `tupleFlow`): before, it took a tuple for an object
+  with a mutable `toString`, and refused every `as const` in a handler.
+- **Array patterns** (`bindArray`): each name reads its position, in
+  order. An array's element is `ir.IndexGet`, plain or `OrUndefined` by
+  M4 D8's rule for `xs[i]`: undefined where the pattern gives a default,
+  where the checker types the name so, or where the array holds undefined
+  itself; a panic otherwise past the end (an accepted difference, now with
+  this form in its row). A default is M5's `defaulted` over the element
+  held in a temporary; a rest element is `slice(i)`; a nested pattern
+  holds its value once. Parameters, `for…of` variables and callbacks'
+  parameters take the same path, so step 2's special loop over
+  `Object.entries` is now only the fast path of a general one.
+- **Destructuring assignment**, `[a, b] = [b, a]`: the right side is held
+  whole, then assigned left to right (R19). Variables only: a rest, a
+  default and a target like `xs[0]` are refused.
+- **`Object.entries(d)` as a value** is `ir.Entries`: an array of fresh
+  pairs, `[string, V]` as a tuple, or as a `string[]` where V is a string
+  (`Shapes.PairOf`). **`Object.fromEntries(pairs)`** is `ir.FromEntries`,
+  by the pairs overload alone, defining each key (R7): `__proto__` is an
+  own key, and a key given twice keeps its first place and its last value.
+- **A checked cast into a tuple** (`DecodeTuple`): an array of exactly its
+  length, each element decoded at `$[i]`; a longer or a shorter one is a
+  TypeError saying both lengths.
+- **`Promise.all`** over a literal still takes S1's path, now chosen by the
+  checker's tuple type, since a tuple literal lowers on its own. Held
+  whole with different types it stays refused: the destructured form is
+  the one that works, and the whole one comes with `allSettled` in step 4.
+- **Tests.** `TestTuplesMatchNode` runs two programs from
+  `cmd/cakec/testdata/tuple/` against Node's output (58 lines: an
+  11-element tuple, numeric alignment, defaults' order, swaps, entries
+  round trips, awaited tuples); `TestTupleCastChecked` holds six casts'
+  results; `TestArrayPatternPastTheEnd` and
+  `TestArrayPatternUnderUncheckedIndexedAccess` hold the rule for a name
+  past the end; `TestTuplesCrossDomains` reads frozen tuples from a spawn
+  and writes its result; `TestTuplesInHandlersUnderRace` serves 200
+  requests, 8 at a time, from a race build, a request destructuring past
+  an array's end ending alone; `TestTupleRefusals` in `lower/` and in
+  `cmd/cakec/`; three tests in the runtime. 23 mutations, one per run,
+  each turned its own assertion red. One survived first: a readonly tuple
+  of a mutable dictionary passed as frozen with no test holding it, and
+  has one now.
 
 ## S1, talking to services (2026-11-11 to 2026-12-11)
 

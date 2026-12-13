@@ -365,6 +365,9 @@ func (l *lowerer) box(n *ast.Node, v ir.Expr) ir.Expr {
 	case t == ir.Void:
 		l.failf(n, "a void value as an unknown is not supported")
 		return nil
+	case holdsTuple(t, nil): // tuple.go
+		l.failf(n, "%s as an unknown is not supported yet: it holds a tuple of differing types", aType(t))
+		return nil
 	default:
 		if what := ir.Unserializable(t, nil); what != "" {
 			l.failf(n, "%s as an unknown is not supported: it holds %s, and an unknown is printed as what it holds", aType(t), what)

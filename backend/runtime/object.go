@@ -39,6 +39,7 @@ type Layout struct {
 	keys    []string // as written
 	fields  []int    // the shape field each key names
 	printed []string // each key as Node prints it (R5)
+	tuple   bool     // a tuple's: an array at run time (tuple.go)
 	// edges are the tables With and Without have made from this one, so
 	// each is made once. Every request's goroutine may step from a table,
 	// since tables are package-level, so the list is read with one atomic

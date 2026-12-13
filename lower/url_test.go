@@ -12,7 +12,7 @@ func TestURLRefusals(t *testing.T) {
 	t.Parallel()
 	const u = "const u = new URL(\"https://a.test/x?q=1\");\nconst p = new URLSearchParams(\"a=1\");\n"
 	for _, tt := range []struct{ name, src, want string }{
-		{"pairs", "const q = new URLSearchParams([[\"a\", \"1\"]]);\n", "tuples are not supported yet"},
+		{"pairs", "const q = new URLSearchParams([[\"a\", \"1\"]]);\n", "new URLSearchParams takes a string, an object literal of strings or a URLSearchParams here, not a string[][]"},
 		{"entries", u + "p.entries();\n", "URLSearchParams.entries is not supported yet; forEach goes over its pairs"},
 		{"keys", u + "p.keys();\n", "URLSearchParams.keys is not supported yet"},
 		{"a method as a value", u + "const g: (n: string) => string | null = p.get;\n", "URLSearchParams.get can only be called, not used as a value, yet"},

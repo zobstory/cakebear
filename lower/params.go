@@ -30,7 +30,7 @@ func (l *lowerer) signatureParam(p *ast.Node) ir.Type {
 // its own binding and needs nothing.
 func (l *lowerer) param(p *ast.Node, pt ir.Type) (string, func() []ir.Stmt, bool) {
 	decl := p.AsParameterDeclaration()
-	pattern := decl.Name().Kind == ast.KindObjectBindingPattern
+	pattern := decl.Name().Kind != ast.KindIdentifier
 	if decl.Initializer == nil && !pattern {
 		return bindingText(decl.Name()), nil, true
 	}
