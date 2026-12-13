@@ -39,11 +39,23 @@ type DictGet struct {
 }
 
 // DictHas is `k in d`: whether d has Key, its own or one every object
-// inherits (R28).
+// inherits (R28), the key evaluated first. Own makes it `Object.hasOwn(d,
+// k)`: its own keys alone (R42), the dictionary evaluated first.
 type DictHas struct {
 	Dict Expr
 	Key  Expr
+	Own  bool
 	Span Span
+}
+
+// ObjectList is `Object.keys(o)` of a dictionary or an object, or, with
+// Values, `Object.values(d)` of a dictionary: a new array each time, in the
+// order the object lists its keys (R14, R40). Typ is the array's.
+type ObjectList struct {
+	Object Expr
+	Values bool
+	Typ    Type
+	Span   Span
 }
 
 // DictSet is `d[k] = v`, evaluated in that order.
@@ -64,6 +76,9 @@ type DictDelete struct {
 func (*DictLit) isExpr()             {}
 func (*DictGet) isExpr()             {}
 func (*DictHas) isExpr()             {}
+func (*ObjectList) isExpr()          {}
+func (e *ObjectList) ExprType() Type { return e.Typ }
+func (e *ObjectList) ExprSpan() Span { return e.Span }
 func (e *DictLit) ExprType() Type    { return e.Typ }
 func (e *DictGet) ExprType() Type    { return e.Typ }
 func (e *DictHas) ExprType() Type    { return Boolean }
@@ -126,6 +141,15 @@ func checkDictNode(node any) error {
 		return checkDictKey(n.Dict, n.Key, &n.Typ, true)
 	case *DictHas:
 		return checkDictKey(n.Dict, n.Key, nil, false)
+	case *ObjectList:
+		t := n.Object.ExprType()
+		switch {
+		case n.Values && (t.Kind != KindDict || !n.Typ.Equal(ArrayOf(*t.Elem))):
+			return fmt.Errorf("the values of a %s listed as a %s", t, n.Typ)
+		case !n.Values && (t.Kind != KindDict && t.Kind != KindObject || !n.Typ.Equal(ArrayOf(String))):
+			return fmt.Errorf("the keys of a %s listed as a %s", t, n.Typ)
+		}
+		return nil
 	case *DictSet:
 		t := n.Value.ExprType()
 		return checkDictKey(n.Dict, n.Key, &t, false)

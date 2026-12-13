@@ -23,10 +23,13 @@ import (
 //     reference, null and optional values, closures, `||`, `?.`;
 //   - values: unknown values, a cast `{}`, counting, nesting;
 //   - missing: a missing key's value used as a receiver is Node's
-//     TypeError, and Object.prototype's names as keys.
+//     TypeError, and Object.prototype's names as keys;
+//   - listing (step 2): Object.keys, values and hasOwn, a loop over
+//     Object.entries whose body writes the dictionary, and JSON cast into
+//     dictionaries.
 func TestDictionariesMatchNode(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{"reads", "forms", "values", "missing"} {
+	for _, name := range []string{"reads", "forms", "values", "missing", "listing"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			src, want := dictTestdata(t, name+".ts"), dictTestdata(t, name+".node.txt")
@@ -90,8 +93,33 @@ func TestDictionaryMissingKeyUsedAsAValue(t *testing.T) {
 	}
 }
 
-// dictServer shares two frozen dictionaries between requests, builds one of
-// its own in every request, and reads a missing key three ways: tested,
+// TestDictionaryCastChecked: a cast into a dictionary checks every value,
+// and throws a TypeError naming the path where one doesn't fit (S1 D4's
+// accepted difference, over S2's type); Node carries on.
+func TestDictionaryCastChecked(t *testing.T) {
+	t.Parallel()
+	const src = `function cast(text: string): void {
+  try {
+    const d = JSON.parse(text) as Record<string, number[]>;
+    console.log(Object.keys(d).length);
+  } catch (e) {
+    if (e instanceof TypeError) console.log(e.message);
+  }
+}
+cast('{"a":[1],"b":[]}');
+cast('{"a":[1],"b c":[1,"two"]}');
+cast('[1]');
+cast('null');
+`
+	const want = "2\n" +
+		"$[\"b c\"][1] is a string, where the type Record<string, number[]> wants a number\n" +
+		"$ is an array, where the type Record<string, number[]> wants an object\n" +
+		"$ is null, where the type Record<string, number[]> wants an object\n"
+	matchesNode(t, buildProgram(t, "cast", src), want, 1)
+}
+
+// dictServer shares two frozen dictionaries between requests, lists one,
+// builds one of its own in every request, and reads a missing key three ways: tested,
 // defaulted, and used as a string, which ends that request alone.
 const dictServer = `import { createServer } from "node:http";
 const names: Readonly<Record<string, string>> = { "/a": "Ann", "/b": "Bob" };
@@ -104,7 +132,8 @@ createServer((req, res) => {
   const r = routes[u];
   if (r !== undefined) { res.writeHead(r.status); res.end(r.body); return; }
   if (u === "/miss") { const n: string = names[u]; res.end(n); return; }
-  res.end((names[u] ?? "nobody") + " " + JSON.stringify(seen));
+  for (const [k, v] of Object.entries(names)) if (k === u) seen[v] = Object.keys(names).length;
+  res.end((names[u] ?? "nobody") + " " + JSON.stringify(seen) + " " + String(Object.hasOwn(routes, u)));
 }).listen(PORT, () => {
   console.log("listening");
 });
@@ -130,9 +159,9 @@ func TestDictionariesInHandlersUnderRace(t *testing.T) {
 	client := &http.Client{Timeout: 30 * time.Second}
 	// What Node 24.18 replied to each (2026-12-13).
 	replies := map[string]string{
-		"/a":  `200 Ann {"/":1,"a":1}`,
-		"/b":  `200 Bob {"/":1,"b":1}`,
-		"/zz": `200 nobody {"/":1,"z":2}`,
+		"/a":  `200 Ann {"/":1,"a":1,"Ann":2} false`,
+		"/b":  `200 Bob {"/":1,"b":1,"Bob":2} false`,
+		"/zz": `200 nobody {"/":1,"z":2} false`,
 		"/x":  "201 made",
 	}
 	paths := []string{"/a", "/b", "/zz", "/x"}
@@ -183,6 +212,7 @@ func TestDictionaryRefusals(t *testing.T) {
 			"its keys can be written; write `Readonly<Record<string, …>>`, or a `readonly` index signature"},
 		{"a frozen one passed as a mutable one", "const names: Readonly<Record<string, string>> = { a: \"Ann\" };\nfunction leak(d: Record<string, string>): void {\n  d[\"b\"] = \"Bob\";\n}\nleak(names);\n",
 			"its keys are readonly in Readonly<Record<string, string>> and not in Record<string, string>"},
+		{"listing a mutable one in a handler", strings.Replace(serve, "BODY", "res.end(Object.keys(hits).join(\"\"));", 1), shared},
 		{"a write to a readonly one", "const d: Readonly<Record<string, number>> = { a: 1 };\nd[\"b\"] = 2;\n", "error TS2542"},
 	} {
 		dir := filepath.Join(t.TempDir(), "p")

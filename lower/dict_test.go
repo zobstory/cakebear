@@ -113,3 +113,73 @@ func TestDictionaryRefusals(t *testing.T) {
 		}
 	}
 }
+
+// TestObjectStatics: Object.keys, values and hasOwn are nodes of their own,
+// and a loop over Object.entries lists the keys and the values once, before
+// it, with no pair built (S2 step 2).
+func TestObjectStatics(t *testing.T) {
+	t.Parallel()
+	p := lowerProgramClean(t, `const d: Record<string, number> = { a: 1 };
+const p = { x: 1, y: "s" };
+console.log(Object.keys(d), Object.values(d), Object.keys(p), Object.hasOwn(d, "a"), "a" in d);
+for (const [k, v] of Object.entries(d)) {
+  console.log(1, k, v);
+}
+for (const [k] of Object.entries(d)) {
+  console.log(2, k);
+}
+`)
+	keys, values, own, in, loops := 0, 0, 0, 0, 0
+	ir.Inspect(p.EntryModule(), func(node any) {
+		switch n := node.(type) {
+		case *ir.ObjectList:
+			if n.Values {
+				values++
+			} else {
+				keys++
+			}
+		case *ir.DictHas:
+			if n.Own {
+				own++
+			} else {
+				in++
+			}
+		case *ir.ForOf:
+			loops++
+			if n.Type != ir.String {
+				t.Errorf("a loop over entries binds a %s, want its key, a string", n.Type)
+			}
+		}
+	})
+	// Two keys listed by name and one for each loop; the values listed by
+	// name, and once for the loop that binds them.
+	if keys != 4 || values != 2 || own != 1 || in != 1 || loops != 2 {
+		t.Errorf("keys %d, values %d, hasOwn %d, in %d, loops %d; want 4, 2, 1, 1, 2", keys, values, own, in, loops)
+	}
+}
+
+// TestObjectStaticRefusals: what Object's statics don't do yet is refused
+// by name.
+func TestObjectStaticRefusals(t *testing.T) {
+	t.Parallel()
+	const d = "const d: Record<string, number> = { a: 1 };\nconst p = { a: 1, b: 2 };\n"
+	for _, tt := range []struct{ name, src, want string }{
+		{"an entry held whole", d + "for (const e of Object.entries(d)) {\n  console.log(e === e);\n}\n",
+			"an entry held whole is a tuple, which is not supported yet; destructure it"},
+		{"entries as a value", d + "Object.entries(d);\n", "Object.entries as a value is an array of tuples, which is not supported yet"},
+		{"fromEntries", "console.log(Object.fromEntries([[\"a\", 1]]));\n", "Object.fromEntries takes an array of tuples, which is not supported yet"},
+		{"another static", d + "Object.freeze(d);\n", "Object.freeze is not supported yet; only Object.keys, Object.values, Object.hasOwn, and Object.entries in a for…of"},
+		{"values of an object", d + "console.log(Object.values(p));\n", "Object.values of a { a: number; b: number } is not supported yet; only of a dictionary"},
+		{"entries of an object", d + "for (const [k, v] of Object.entries(p)) {\n  console.log(k, v);\n}\n", "Object.entries of a { a: number; b: number } is not supported yet; only of a dictionary"},
+		{"hasOwn of an object", d + "console.log(Object.hasOwn(p, \"a\"));\n", "Object.hasOwn of a { a: number; b: number } is not supported yet; only of a dictionary"},
+		{"keys of an array", "console.log(Object.keys([1, 2]));\n", "Object.keys of a number[] is not supported yet; only of a dictionary or an object"},
+		{"a nested pattern", "const n: Record<string, { x: number }> = {};\nfor (const [k, { x }] of Object.entries(n)) {\n  console.log(k, x);\n}\n",
+			"a pattern nested in an entry's destructuring is not supported yet"},
+		{"a default", d + "for (const [k, v = 1] of Object.entries(d)) {\n  console.log(k, v);\n}\n", "a default in an entry's destructuring is not supported yet"},
+	} {
+		_, errs := lowerProgram(t, tt.src)
+		if msgs := joinMsgs(errs); !strings.Contains(msgs, tt.want) {
+			t.Errorf("%s: errors = %q, want one containing %q", tt.name, msgs, tt.want)
+		}
+	}
+}

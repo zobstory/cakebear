@@ -40,11 +40,20 @@ func (e *emitter) dictExpr(x ir.Expr) string {
 	case *ir.DictGet:
 		dict := e.receiver(x.Dict, dictAccess("Read", x.Key, x.Span))
 		return e.orUndefined(x.Dict, dict+".Lookup("+e.expr(x.Key)+")")
+	case *ir.ObjectList:
+		e.usesRuntime = true
+		if x.Values {
+			return e.receiver(x.Object, access{}) + ".Values()"
+		}
+		return rtPkg + ".ObjectKeys(" + e.receiver(x.Object, access{}) + ")"
 	case *ir.DictHas:
 		// The key is evaluated first, as JavaScript evaluates `k in d`: it
 		// is the argument of a function the dictionary's method is called
 		// in, when the two could be told apart.
 		dict := e.receiver(x.Dict, dictAccess("In", x.Key, x.Span))
+		if x.Own {
+			return dict + ".Has(" + e.expr(x.Key) + ")"
+		}
 		if !isCall(x.Dict) && !innerCall(x.Dict) && !isCall(x.Key) && !innerCall(x.Key) {
 			return dict + ".In(" + e.expr(x.Key) + ")"
 		}
@@ -109,7 +118,12 @@ func dictOperands(x ir.Expr) ([]ir.Expr, bool) {
 	case *ir.DictGet:
 		return []ir.Expr{x.Dict, x.Key}, true
 	case *ir.DictHas:
+		if x.Own {
+			return []ir.Expr{x.Dict, x.Key}, true
+		}
 		return []ir.Expr{x.Key, x.Dict}, true
+	case *ir.ObjectList:
+		return []ir.Expr{x.Object}, true
 	}
 	return nil, false
 }

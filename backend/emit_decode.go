@@ -59,6 +59,8 @@ func (e *emitter) decoderFor(t ir.Type) string {
 		body = fmt.Sprintf("\treturn %s.DecodeMaybe(v, at, %s)\n", rtPkg, e.decoderFor(*t.Elem))
 	case ir.KindArray:
 		body = fmt.Sprintf("\treturn %s.DecodeArray(v, at, %s)\n", rtPkg, e.decoderFor(*t.Elem))
+	case ir.KindDict:
+		body = fmt.Sprintf("\treturn %s.DecodeDict(v, at, %s)\n", rtPkg, e.decoderFor(*t.Elem))
 	case ir.KindObject:
 		body = e.shapeDecoder(t.Shape, goT)
 	default:
@@ -79,7 +81,7 @@ func wantOf(t ir.Type) string {
 		return "a boolean"
 	case ir.KindArray:
 		return "an array"
-	case ir.KindObject:
+	case ir.KindObject, ir.KindDict:
 		return "an object"
 	case ir.KindError:
 		return "an Error"

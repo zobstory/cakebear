@@ -284,7 +284,7 @@ bodyless overloads) is not legal in a `.ts` file, which is why workload B is
 491 files rather than 3000. The table also predates the rebase onto
 `microsoft/TypeScript`, so re-measure before comparing against it.
 
-## Current phase: **S2**, object types (step 1 of 8 done)
+## Current phase: **S2**, object types (steps 1 and 2 of 8 done)
 
 P0–P5, M1–M7 and S1 are done. cakebear is a **back-end server compiler**
 (zob, 2026-11-10): the roadmap after M7 is ordered by what a TypeScript
@@ -319,19 +319,18 @@ What each step lowers and refuses, its tests and its measurements are in
 - 1: dictionaries: the value in V8's key order, literals, reads and writes
   by bracket and by dot, `in`, `delete`, printing and JSON, the missing-key
   rule, and the race rule over them (`lower/dict.go`, `runtime/dict.go`).
+- 2: `Object.keys`, `values` and `hasOwn`, a loop over `Object.entries`
+  destructured, with no pair built, and a checked cast of JSON into a
+  dictionary (`lower/objectlist.go`, `runtime/dict_list.go`).
 
-**Next: step 2,** listing a dictionary: `Object.keys`, `values`, `entries`
-and `fromEntries`, and JSON cast into one. Then 3, tuples, `as const` and
-array destructuring; 4, unions of objects and `switch`; 5, intersections
-and casts between held types; 6, functions in properties and object
-spread; 7, the race rule over all of it; 8, the reference server, the
-re-measurement and docs.
+**Next: step 3,** tuples, `as const` and array destructuring, with what
+step 2 left for them: `Object.entries` as a value and `Object.fromEntries`.
+Then 4, unions of objects and `switch`; 5, intersections and casts between
+held types; 6, functions in properties and object spread; 7, the race rule
+over all of it; 8, the reference server, the re-measurement and docs.
 
 Open beside the steps:
 - **The Hono binding spike** is due before step 8 (S4, below).
-- `Object.hasOwn` is what a program needs before reading a dictionary by a
-  key that may be `toString` or another name every object inherits: step
-  1's runtime message names it, and it isn't lowered yet.
 - The reference server's CPU per request against Node (S1's done-check 12)
   is not measured: it is the performance track's, with
   `~/Desktop/cakebear/spikes/s1-cpu/` and its HTTP/1.1 client, `h1load`,

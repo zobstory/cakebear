@@ -77,10 +77,53 @@ Step 1, dictionaries, is done (S2 plan D2, D3, D5):
   dictionary passing as frozen, and a readonly one flowing into a mutable
   slot.
 - Not in step 1: `Object.keys` and its kin, JSON cast into a dictionary,
-  and `Object.hasOwn` (step 2); a spread of or into a dictionary (step 6);
+  and `Object.hasOwn` (step 2, below); a spread of or into a dictionary
+  (step 6);
   `o[k]` on a shape by a key of a literal union (D18). The runtime builds
   a small dictionary at 2 to 4 times Node's cost in the spike, reads level;
   a size hint from the literal is passed, and unmeasured.
+
+Step 2, listing a dictionary and JSON into one, is done (D4, D15, D18):
+- **`Object.keys(o)`** of a dictionary or an object, and
+  **`Object.values(d)`** of a dictionary, are `ir.ObjectList`: a new array
+  each call (R40). The keys are the object's key table, so a dictionary's
+  come in V8's order and an object's as its literal wrote them, with a
+  decoded object's extra keys in place. `Object.values` of an object that
+  isn't a dictionary is refused: its fields have different types, and a
+  decoded one may hold values its shape doesn't name.
+- **`Object.hasOwn(d, k)`** is `ir.DictHas` with `Own`: the dictionary's
+  own keys alone, the dictionary evaluated before the key, where `k in d`
+  evaluates the key first and counts Object.prototype's names (R42). It is
+  what a program tests before reading by a key that may be an inherited
+  name, which step 1's panic names.
+- **`for (const [k, v] of Object.entries(d))`** builds no pair
+  (`forEntries`). Node's entries are a snapshot (R14), so the keys and the
+  values are each listed once before the loop, the dictionary held in a
+  temporary, and the loop walks the keys with a counter into the values:
+  a body that writes or deletes in `d` sees what Node's sees. `[k]` lists
+  no values, and `[, v]` names the key itself. The spike's walk of the
+  live dictionary is 11 times cheaper than building pairs, and right only
+  while the body doesn't write; this form costs two arrays and is right
+  always. The walk is the performance track's.
+- **Tuples wait for step 3:** an entry held whole, `Object.entries` as a
+  value, and `Object.fromEntries`, each refused by name. So D18's
+  `fromEntries` moved from this step to that one.
+- **A checked cast into a dictionary** (S1's D4 over S2's type):
+  `ir.Decodable` admits a dictionary of what it admits, and the decoder is
+  `DecodeDict`, which keeps one that is a dictionary of that type already,
+  and otherwise defines each key of the object it is given, its value
+  decoded with the path `$["key"]`. Defining, not assigning, makes
+  `__proto__` an own key, as JSON.parse does (R7).
+- **Tests.** `listing` joins `TestDictionariesMatchNode`'s programs (45
+  lines of Node's output: the statics, a loop whose body deletes, adds and
+  overwrites, closures over `k` and `v`, nested loops, and JSON into
+  dictionaries alone and in a shape); `TestDictionaryCastChecked` holds
+  three mismatches' messages; the server under race lists its frozen
+  dictionaries in every request; `TestObjectStatics` and
+  `TestObjectStaticRefusals` in `lower/`. Six mutations, one per run, each
+  red: `hasOwn` emitted as `in`, and lowered as it; the loop's counter
+  never advancing; values listed as keys; decoded keys assigned rather
+  than defined; a decode path losing its key.
 
 ## S1, talking to services (2026-11-11 to 2026-12-11)
 

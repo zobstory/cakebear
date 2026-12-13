@@ -140,7 +140,7 @@ func (p *Program) checkNode(node any) error {
 		return checkUnknownJSON(n.(Expr)) // unknown_json.go
 	case *Append:
 		return checkAppend(n)
-	case *DictLit, *DictGet, *DictHas, *DictSet, *DictDelete:
+	case *DictLit, *DictGet, *DictHas, *DictSet, *DictDelete, *ObjectList:
 		return checkDictNode(n) // dict.go
 	case *ForOf:
 		elem, err := elemOf(n.Array.ExprType())
