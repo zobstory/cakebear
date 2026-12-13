@@ -31,6 +31,14 @@ func (e *emitter) union(x ir.Expr) string {
 		e.usesRuntime = true
 		return e.retyped(x.Value, x.Typ, x.Span, func(v string, _ ir.Type) string { return rtPkg + ".Object(" + v + ")" })
 	case *ir.Narrow:
+		if x.Cast != "" {
+			// Not retyped: a cast to fewer members is checked, though both are an Object.
+			from, cast := x.Value.ExprType(), e.unionCast(elemOf(x.Value.ExprType()).Union, elemOf(x.Typ), x.Cast, x.Span)
+			if from.Kind != ir.KindMaybe {
+				return cast + "(" + e.expr(x.Value) + ", " + e.siteArg(x.Span) + ")"
+			}
+			return fmt.Sprintf("%s.MapMaybe(%s, func(o %s) %s { return %s(o, %s) })", rtPkg, e.expr(x.Value), e.typ(*from.Elem, x.Span), e.typ(*x.Typ.Elem, x.Span), cast, e.siteArg(x.Span))
+		}
 		what := strconv.Quote(e.unwrapped(x.Value))
 		return e.retyped(x.Value, x.Typ, x.Span, func(v string, to ir.Type) string {
 			return fmt.Sprintf("%s.Member[%s](%s, %s, %s)", rtPkg, e.typ(to, x.Span), v, what, strconv.Quote(to.String()))
@@ -188,4 +196,51 @@ func orList(parts []string) string {
 		return strings.Join(parts, "")
 	}
 	return strings.Join(parts[:len(parts)-1], ", ") + " or " + parts[len(parts)-1]
+}
+
+// elemOf is what a maybe holds, or t itself.
+func elemOf(t ir.Type) ir.Type {
+	if t.Kind == ir.KindMaybe && t.Elem != nil {
+		return *t.Elem
+	}
+	return t
+}
+
+// unionCast is the function for the program's own `o as T` of a value of
+// u, T one of its members or a union of some (S2 plan D11): o where it is
+// one, and the TypeError of a checked cast, saying which member it is,
+// where it isn't.
+func (e *emitter) unionCast(u *ir.Union, to ir.Type, cast string, at ir.Span) string {
+	e.usesRuntime = true
+	key := "Cast" + strconv.Itoa(u.ID) + "." + to.String() + "." + cast
+	if fn, ok := e.unionHelpers[key]; ok {
+		return fn
+	}
+	if e.unionHelpers == nil {
+		e.unionHelpers = map[string]string{}
+	}
+	fn := "ts_unionCast" + strconv.Itoa(len(e.unionHelpers))
+	e.unionHelpers[key] = fn
+	e.noteShapes(ir.UnionOf(u), at)
+	var b strings.Builder
+	fmt.Fprintf(&b, "// %s is `o as %s` of a %s.\n", fn, cast, u)
+	fmt.Fprintf(&b, "func %s(o %s.Object, site *%s.Site) %s {\n\tswitch o := o.(type) {\n", fn, rtPkg, rtPkg, e.typ(to, at))
+	for _, m := range u.Members {
+		if to.Kind == ir.KindObject && to.Shape == m || to.Kind == ir.KindUnion && to.Union.Has(m) {
+			fmt.Fprintf(&b, "\tcase *%s:\n\t\treturn o\n", shapeName(m))
+		} else {
+			fmt.Fprintf(&b, "\tcase *%s:\n\t\t%s.CastMismatch(%s, %s, site)\n", shapeName(m), rtPkg, strconv.Quote(anA(m.String())), strconv.Quote(cast))
+		}
+	}
+	fmt.Fprintf(&b, "\t}\n\tpanic(%s.NoMember(o))\n}\n\n", rtPkg)
+	e.decoderDecls = append(e.decoderDecls, b.String())
+	return fn
+}
+
+// anA puts "a" or "an" before name, by its first letter.
+func anA(name string) string {
+	if name != "" && strings.ContainsRune("AEIOUaeiou", rune(name[0])) {
+		return "an " + name
+	}
+	return "a " + name
 }

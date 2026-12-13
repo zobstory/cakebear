@@ -1,0 +1,16 @@
+{ name: 'Ann', age: 3 } Ann 3 true {"name":"Ann","age":3}
+{ name: 'Ann', age: 5 } 2
+[ 'a' ] 1 -1 0
+[ 'b' ] 2 3 1
+[
+  { title: 'a', created: 1, tags: [] },
+  { title: 'b', created: 2, updated: 3, tags: [ 'x' ] }
+]
+1 s { inner: { a: 1, b: 's' } }
+7 1 { kind: 'circle', r: 1, id: 7 }
+8 2 { kind: 'square', side: 2, id: 8 }
+{ name: 'Cy', age: 9, extra: true } 10
+1 [ { kind: 'square', side: 4, id: 1 } ]
+[ 'Di:a,b' ]
+{ name: 'Ed', age: 4 } 5 { name: 'Ed', age: 5 }
+{ flo: { name: 'Flo', age: 6 }, ann: { name: 'Ann', age: 3 } } [ 'flo', 'ann' ]

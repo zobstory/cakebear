@@ -122,7 +122,8 @@ Flows are exact (M4 plan D5): a value of one shape can't fill a slot of
 another, even where TypeScript allows an object with more fields. Refused by
 name: an index signature beside named properties (a dictionary since S2
 step 1, below), unions (but for
-M5's maybes, and of objects since S2 step 4, below) and intersections, classes, methods and accessors, computed, numeric and
+M5's maybes, and of objects since S2 step 4, below), intersections (but of
+object types and brands since S2 step 5, below), classes, methods and accessors, computed, numeric and
 integer-like keys, `__proto__`, spread (but for M5's conditional spread),
 and `console.log` of a value holding a function (a Go
 func has no name to print).
@@ -483,6 +484,43 @@ with a callback TypeScript infers as a type guard, narrowing `(A | B)[]`
 to `B[]` (annotate the callback `: boolean`, and narrow each element
 where it is used); a name declared in one `case` and used in another
 (declare it before the `switch`); and `Promise.any`.
+
+Since S2 step 5 (`lower/intersection.go`), intersections, brands and
+casts between held types:
+- an intersection of the program's own object types, `Named & Aged`, of
+  interfaces, aliases and object types written in place, in any slot. It
+  is the one object with the properties of all of them, the same shape as
+  an object type declaring them, so a value of either fills the other's
+  slot; a property two members declare has the intersection of their
+  types; and an intersection over a union, `(Circle | Square) & { id:
+  number }`, is the union of each member with the rest;
+- a brand on a primitive, `type UserId = string & { readonly __brand:
+  "UserId" }`, over `string`, `number` and `boolean`: its primitive, with
+  every member the primitive has, made by a cast (`s as UserId`), which is
+  erased, and usable wherever the primitive is. It prints, compares and
+  serialises as the primitive, and a checked cast of JSON decodes it as one;
+- `x as T` where x's type is held (a cast from an `unknown` is S1's
+  checked cast):
+  - erased, as Node erases it, where the value can only be a T: the same
+    shape under another name, a literal as its union of literals, a member
+    as its union (`circle as Shape`), a T as `T | undefined`, a mutable
+    value as its readonly type, and a primitive as its brand;
+  - `x as T` that drops null or undefined is `x!`, and stops the program
+    as `!` does where the value is empty (M5's accepted difference);
+  - a union's value as one member, or as fewer members, `shape as Circle`,
+    is **checked**: the same object where it is one, and a TypeError,
+    `cast to Circle of a Square, which isn't one`, where it isn't (an
+    accepted difference: Node carries on with the object it is);
+- `satisfies` and `as const`, as before.
+
+Refused by name: an intersection with a dictionary, an array, a tuple, a
+function or any type that is no object (`bigint & { … }`); a read of a
+brand's own property (`id.__brand`: no value has it); a cast between
+differing shapes (`wide as Narrow`: an object has exactly the fields of
+its type) or between unions neither of which holds the other; and a cast
+that would name a readonly value as a mutable one, an object's property,
+an array or a tuple: a cast is the one flow where TypeScript lets an
+array's `readonly` go, and it would make a frozen const writable.
 
 Names TypeScript allows and Go doesn't are escaped (`backend/mangle.go`):
 `$`, combining marks (an `é` written as `e` and U+0301), the joiners U+200C

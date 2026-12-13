@@ -214,8 +214,7 @@ func (l *lowerer) typeFromType(t *checker.Type) ir.Type {
 		case flags&checker.TypeFlagsUnion != 0:
 			return l.unionType(t) // maybe.go
 		case flags&checker.TypeFlagsIntersection != 0:
-			l.because("intersection types are not supported yet")
-			return ir.Invalid
+			return l.intersectionType(t) // intersection.go
 		case l.checker.IsArrayType(t):
 			return l.arrayType(t)
 		case checker.IsTupleType(t):

@@ -176,12 +176,17 @@ type Widen struct {
 // it to, Typ: one member's shape, or a union of fewer members. It is the
 // same object. The checker has proved it is one, so nothing is tested
 // where Typ is a union; a member's is asserted, which fails only where the
-// data wasn't what its type said. A maybe of the union is narrowed to a
+// data wasn't what its type said. With Cast, the program's own `as` said
+// so and no one proved it, so it is tested either way. A maybe of the union is narrowed to a
 // maybe, Typ, its null and undefined kept.
 type Narrow struct {
 	Value Expr
 	Typ   Type
-	Span  Span
+	// Cast is the type the program's own `v as T` named, for a narrowing
+	// the checker hasn't proved: it is tested, and throws a TypeError
+	// saying so where the value is another member (S2 plan D11).
+	Cast string
+	Span Span
 }
 
 // UnionGet is `u.name` read through a union every member of which has the

@@ -266,6 +266,68 @@ Step 4, unions of objects, `switch` and `Promise.allSettled`, is done
   turned its own assertion red; three first failed to build and were
   rewritten, and one survived, the dead filter above.
 
+Step 5, intersections, brands and casts between held types, is done (D8,
+D11, D18):
+- **An intersection of object types** is `l.objectType` of the
+  intersection itself (`lower/intersection.go`): the checker already
+  gives the whole its properties, a shared one with the intersection of
+  its types, and shapes are interned by their fields, so `Named & Aged`
+  and an interface declaring both are one shape with no new IR. Over a
+  union TypeScript distributes it, and it is step 4's union. Each member
+  must lower to an object: a dictionary, an array, a tuple or a function
+  is refused by name.
+- **A brand** is an intersection with a primitive member, and lowers to
+  that primitive (R37): `string & { readonly __brand: "UserId" }` is a
+  string in every slot, in a maybe, an array and a property. A read of
+  the brand's own property is refused, saying no value has it; before, it
+  was "added to String outside TypeScript's libs".
+- **A cast between held types** (`castHeld`) follows what Node does,
+  which is erase it (R38), wherever that can't be wrong: the value is the
+  type already, a member of the union cast to, or gains null or undefined.
+  One dropping null or undefined is `x!`. One from a union to a member or
+  to fewer members is `ir.Narrow` with `Cast` set, the type as written:
+  the backend emits one function per union and target
+  (`ts_unionCastN`), a type switch returning the object for the members
+  the target holds and throwing `CastMismatch`'s TypeError for the
+  others. `x as Member | undefined` of a bare union is checked as the
+  member and wrapped. A narrowing the checker proved stays step 4's
+  unchecked one.
+- **A cast's operand is not held to a slot.** The checker gives it the
+  cast's type as its contextual type, through parentheses, so `(await
+  f()) as Ok` was refused as a Result filling an Ok's slot until the
+  parentheses were skipped as the bare operand already was.
+- **A bug found, older than the step: a cast could unfreeze.** `ro as
+  string[]` of a `readonly string[]`, and `ro as RW` of a shape with the
+  same fields, were erased since S1, the IR's types being equal, so a
+  handler could write a frozen const through the cast. A cast is now a
+  flow like any other (`readonlyFlow`), which also learned that a
+  readonly array into a mutable one is such a flow: TypeScript refuses it
+  everywhere but in a cast, so nothing had asked.
+- **A bug found, from step 1:** `{ v }` of `const v = d[k]`, a
+  dictionary's read held in an unannotated const, read the const as its
+  value where it is stored as a maybe, and failed in `go build`. The
+  shorthand now reads it as `{ v: v }` does, used as its value.
+- **One accepted difference**, in `docs/semantics.md`: the checked cast
+  from a union to a member.
+- **Left for step 7,** the race rule over all of S2: a frozen const held
+  in an `unknown` and cast back to a mutable type, `(u as string[])`, is
+  the same array, and S1's checked cast doesn't refuse it.
+- **Left refused**, each by name: an intersection with a dictionary, an
+  array, a tuple, a function or a non-object; a cast between differing
+  shapes, or between unions neither of which holds the other. An
+  intersection reaching a package's type waits for S4.
+- **Tests.** `TestIntersectionsMatchNode` runs three programs from
+  `cmd/cakec/testdata/intersection/` against Node's output (33 lines);
+  `TestMemberCastChecked` holds nine checked casts, caught and uncaught;
+  `TestIntersectionsInHandlersUnderRace` serves 200 requests, 8 at a
+  time, from a race build, each reply as Node's, with a failed cast
+  ending its request alone; `TestIntersectionBuildRefusals`, and in
+  `lower/`, `TestIntersectionTypes`, `TestIntersectionRefusals`,
+  `TestCastsBetweenHeldTypes`, `TestCastRefusalsBetweenHeldTypes` and
+  `TestShorthandOfAHeldDictionaryRead`; `TestCastMismatch` in the runtime
+  and two more cases in `ir`'s `TestValidateChecksUnions`. 26 mutations,
+  one per run, each turned its own assertion red.
+
 ## S1, talking to services (2026-11-11 to 2026-12-11)
 
 S1's scope is in `CLAUDE.md`, "Current phase".

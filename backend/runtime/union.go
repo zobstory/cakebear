@@ -69,3 +69,10 @@ func Member[T Object](o Object, what, as string) T {
 	}
 	return m
 }
+
+// CastMismatch throws the TypeError of the program's own `v as T` of a
+// union's value that is another member, saying which: Node erases the
+// cast and carries on with the object it is.
+func CastMismatch(is, cast string, site *Site) {
+	throwError(ErrorType, "cast to "+cast+" of "+is+", which isn't one", site)
+}

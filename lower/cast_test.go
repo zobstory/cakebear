@@ -10,7 +10,7 @@ func TestCastRefusals(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct{ name, src, want string }{
 		{"between two types", "interface A { a: number }\ninterface B { a: number; b: number }\nconst x: B = { a: 1, b: 2 };\nconst y = x as A;\nconsole.log(y.a);\n",
-			"a cast from a B to an A is not supported yet: cakebear casts only from an unknown"},
+			"a cast from a B to an A is not supported yet: cakebear erases a cast only where the value is that type already, and checks one from an unknown or from a union to its member; between differing types the value would have to change"},
 		{"to a type holding a function", "const u: unknown = 1;\nconst f = u as { run: () => void };\nconsole.log(f === f);\n",
 			"which holds a () => void, is not supported: cakebear checks a cast, and can't check that"},
 		{"to an extension type", "const u: unknown = 1;\nconst n = u as i32;\nconsole.log(n);\n",
