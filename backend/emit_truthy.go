@@ -50,7 +50,7 @@ func (e *emitter) truthy(x *ir.Truthy) string {
 // an array, a function, a promise or a host value.
 func alwaysTruthy(t ir.Type) bool {
 	switch t.Kind {
-	case ir.KindObject, ir.KindArray, ir.KindDict, ir.KindFunc, ir.KindPromise, ir.KindHost, ir.KindError:
+	case ir.KindObject, ir.KindArray, ir.KindDict, ir.KindFunc, ir.KindPromise, ir.KindHost, ir.KindError, ir.KindUnion:
 		return true
 	}
 	return false

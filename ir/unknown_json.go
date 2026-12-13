@@ -133,6 +133,19 @@ func Decodable(t Type) string {
 			}
 		}
 		return ""
+	case KindUnion:
+		if t.Union == nil {
+			return "an incomplete type"
+		}
+		if t.Union.Tag == "" {
+			return "a union of objects that no one property's literal types tell apart"
+		}
+		for _, m := range t.Union.Members {
+			if why := Decodable(ObjectOf(m)); why != "" {
+				return why
+			}
+		}
+		return ""
 	}
 	if t.IsExtension() {
 		return "an extension type such as " + t.String() + ", which a cast doesn't range-check yet"

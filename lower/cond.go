@@ -95,6 +95,7 @@ func (l *lowerer) conditional(n *ast.Node) ir.Expr {
 // into is v as a value of t, where the conversion is one a slot makes: a T,
 // null or undefined into a maybe, an extension type into a number.
 func into(v ir.Expr, t ir.Type) ir.Expr {
+	v = widenedInto(v, t) // union.go
 	if t == ir.Number && v.ExprType().IsNumeric() && v.ExprType() != ir.Number {
 		return asNumber(v)
 	}

@@ -83,6 +83,15 @@ func unserializable(t Type, seen map[*Shape]bool, urls bool) string {
 				return what
 			}
 		}
+	case KindUnion:
+		if seen == nil {
+			seen = map[*Shape]bool{}
+		}
+		for _, m := range t.Union.Members {
+			if what := unserializable(ObjectOf(m), seen, urls); what != "" {
+				return what
+			}
+		}
 	}
 	return ""
 }

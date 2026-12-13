@@ -257,5 +257,5 @@ func (l *lowerer) jump(n *ast.Node) []ir.Stmt {
 		l.failf(n, "a labelled continue is not supported yet")
 		return nil
 	}
-	return []ir.Stmt{&ir.Continue{Span: l.span(n)}}
+	return l.continueFrom(n, l.span(n)) // switch.go
 }

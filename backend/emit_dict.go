@@ -27,6 +27,8 @@ func dictAccess(kind string, key ir.Expr, at ir.Span) access {
 // the backend doesn't handle: it is expr's last case.
 func (e *emitter) dictExpr(x ir.Expr) string {
 	switch x := x.(type) {
+	case *ir.Widen, *ir.Narrow, *ir.UnionGet, *ir.UnionHas:
+		return e.union(x) // emit_union.go
 	case *ir.DictLit:
 		// cakebearrt.NewDict[float64](2).With("a", 1.0).With(k, 2.0): each
 		// With a call, so the entries are evaluated in source order.
@@ -132,5 +134,5 @@ func dictOperands(x ir.Expr) ([]ir.Expr, bool) {
 	case *ir.FromEntries:
 		return []ir.Expr{x.Pairs}, true
 	}
-	return nil, false
+	return unionOperands(x) // emit_union.go
 }

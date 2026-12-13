@@ -1,0 +1,18 @@
+[ 'a+b', 'b', 'returned from c', 'default' ]
+[ '1+default+2', '2', '3', 'default+2' ]
+[ 'other', 'zero', 'zero', 'other' ]
+[ 'b', 'a', 'b', 'body b', 'body c (fallthrough)' ]
+[
+  'end 1',
+  'x2',
+  'after loop 2',
+  'end 2',
+  'x3',
+  'inner default',
+  'outer after inner',
+  'end 5'
+]
+[ 'true', 'undefined', 'null', 'x', 'long', 'short' ]
+11 10
+[ '#f00', '#00f' ]
+5 one two many 0

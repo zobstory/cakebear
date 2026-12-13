@@ -189,6 +189,83 @@ Step 3, tuples, `as const` and array destructuring, is done (D6, D18):
   of a mutable dictionary passed as frozen with no test holding it, and
   has one now.
 
+Step 4, unions of objects, `switch` and `Promise.allSettled`, is done
+(D6, D7, D8, D12):
+- **The type.** A union of objects is `ir.KindUnion` of an interned
+  `ir.Union` (`ir/union.go`): its distinct member shapes, and, when one
+  property's literal types tell the members apart, that tag and the shape
+  each value means. The IR holds a literal type as its base type, so
+  members differing only in literals are one shape, and a union of them
+  is that shape: its tag is compared as the value it is. With null or
+  undefined beside it, it is a maybe of the union. A union naming itself
+  is reserved before its members are lowered and adopted after.
+- **The value** is the member's own struct behind `cakebearrt.Object`, the
+  interface every shape's struct has. Widening is a conversion to it,
+  narrowing to a member a type assertion, to a sub-union nothing; so a
+  narrowed value is the same object, and nothing is copied or tagged.
+- **Narrowing is the checker's.** A read of a union's name is `ir.Narrow`
+  to whatever type TypeScript gives that use, so every form it narrows by
+  works at once: tags, truthiness of a boolean tag, `in`, type guards,
+  `switch`, early returns. `ir.Widen` is the other way, where a slot
+  wants the union (`fit`, `into`, and `===`'s operands). A property every
+  member has with one type is `ir.UnionGet`, and `"k" in x` is
+  `ir.UnionHas`, each a generated function switching on the member.
+- **An object literal in a union's slot** is the one member the checker
+  lets it be assigned to. A literal is fresh, so that is already only a
+  member declaring every property it writes: a filter written for that
+  was dead code, as its mutation showed, and is gone.
+- **A checked cast into a union** needs the tag (D12): the decoder reads
+  it (`DecodeTag`), calls the decoder of the member it names, and throws
+  `$.type is 'tap', where the type Event wants 'click' or 'key'` for a
+  missing or unknown one. An untagged union is refused at the cast.
+  Decoders were keyed by their Go type, and every union is `Object`, so
+  two unions shared one decoder until they were keyed by the union.
+- **`switch`** has no IR statement (`lower/switch.go`). The discriminant
+  is held once. A switch whose clauses each end by leaving, nearly every
+  one written, is an if/else chain; one that falls through holds the
+  group it entered in a number, each group running when the switch
+  entered at or before it. A `break` inside a clause's own statements
+  runs the whole once in a loop, and a `continue` through that loop sets
+  a flag the code after it reads. A name declared in one clause and used
+  in another is refused: the clauses are one scope in JavaScript.
+- **`Promise.allSettled`** (`PromiseAllSettled`) takes the two functions
+  that make the library's own `PromiseFulfilledResult` and
+  `PromiseRejectedResult`, a union tagged by `status`. `reason`, which the
+  library types `any`, is held as the unknown it is.
+- **`Promise.all` of different types held whole** (`PromiseAllInto`)
+  settles as `Promise.all` does and builds the tuple once all are
+  fulfilled.
+- **The race rule.** A union is frozen when each member is
+  (`deepReadonly` over `objectMembers`), and a flow into a union is
+  checked member by member (`unionFlow`).
+- **A bug found, older than the step:** a readonly object flowing into a
+  slot typed `RW | undefined` was not refused, since `readonlyFlow` gave
+  up where the two types' kinds differed. A handler could so write a
+  frozen const through the maybe. `unionFlow` now pairs the members under
+  the null and undefined, and the flow is refused.
+- **Two accepted differences**, in `docs/semantics.md`: `in` asks which
+  member an object is, so a key a cast kept beyond its member's isn't
+  one; and a type guard that is wrong stops the program at the use it
+  licensed (`Member`), where Node reads undefined.
+- **Left refused**, each by name: unions with a primitive (the
+  mixed-unions question, for the end of step 6); a property of differing
+  types read before narrowing; a value narrowed to `never`; `filter`
+  narrowing a union's array by an inferred type guard; destructuring a
+  union; `Promise.any`.
+- **Tests.** `TestUnionsMatchNode` runs six programs from
+  `cmd/cakec/testdata/union/` against Node's output (115 lines);
+  `TestUnionCastChecked` holds seven casts' results;
+  `TestUnionAcceptedDifferences` the two differences;
+  `TestUnionsCrossDomains` reads a frozen array of a union from spawned
+  functions and settles two of them; `TestUnionsInHandlersUnderRace`
+  serves 200 requests, 8 at a time, from a race build, a request whose
+  cast fails ending alone; `TestUnionRefusals` in `lower/` and in
+  `cmd/cakec/`; `TestSwitchLowersToIfs`, `TestUnionTypes`,
+  `TestUnionNarrowing` and `TestSettledAndAllHeldWhole` in `lower/`; two
+  tests in `ir/` and five in the runtime. 29 mutations, one per run, each
+  turned its own assertion red; three first failed to build and were
+  rewritten, and one survived, the dead filter above.
+
 ## S1, talking to services (2026-11-11 to 2026-12-11)
 
 S1's scope is in `CLAUDE.md`, "Current phase".

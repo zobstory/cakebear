@@ -61,6 +61,9 @@ const (
 	// (S2 plan D2): an object whose keys are chosen at run time. Elem is V.
 	// It is a reference, and lists its keys as V8 lists an object's.
 	KindDict
+	// KindUnion is a union of objects (S2 plan D7): a value of one of
+	// Union's member shapes, told apart by narrowing. See union.go.
+	KindUnion
 )
 
 // HostType names a value the host runtime owns, such as the object a Node
@@ -154,6 +157,7 @@ type Type struct {
 	Sig   *Signature // KindFunc only
 	Elem  *Type      // KindPromise, KindArray, KindMaybe and KindDict only
 	Shape *Shape     // KindObject only: interned, so == on it is structural
+	Union *Union     // KindUnion only: interned too
 }
 
 var (
@@ -277,6 +281,8 @@ func (t Type) Equal(u Type) bool {
 		return t.Elem.Equal(*u.Elem)
 	case KindObject:
 		return t.Shape == u.Shape
+	case KindUnion:
+		return t.Union == u.Union
 	default:
 		return true
 	}
@@ -333,12 +339,14 @@ func (t Type) String() string {
 		if t.Elem == nil {
 			return "invalid[]"
 		}
-		if t.Elem.Kind == KindFunc || t.Elem.Kind == KindMaybe {
+		if t.Elem.Kind == KindFunc || t.Elem.Kind == KindMaybe || t.Elem.Kind == KindUnion && (t.Elem.Union == nil || len(t.Elem.Union.Names) == 0) {
 			return "(" + t.Elem.String() + ")[]"
 		}
 		return t.Elem.String() + "[]"
 	case KindObject:
 		return t.Shape.String()
+	case KindUnion:
+		return t.Union.String()
 	case KindMaybe:
 		if t.Elem == nil {
 			return "invalid | null | undefined"

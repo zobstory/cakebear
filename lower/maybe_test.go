@@ -260,7 +260,7 @@ func TestMaybeRefusals(t *testing.T) {
 
 	for _, tt := range []struct{ name, src, want string }{
 		{"a number or a string", "const x: number | string = 1;\n", "a union of a string and a number is not supported yet"},
-		{"objects", "interface A { a: number }\ninterface B { b: number }\nconst x: A | B = { a: 1 };\n", "unions of object types are not supported yet"},
+		{"an object or a string", "interface A { a: number }\nconst x: A | string = { a: 1 };\n", "a union of a string and an A is not supported yet"},
 		{"a union of itself in an array", "type J = string | J[];\nconst j: J = \"a\";\n", "a union that refers to itself, J, is not supported yet"},
 		{"a union of itself, or null", "type J = number | J[] | null;\nconst j: J = 1;\n", "a union that refers to itself, J, is not supported yet"},
 		{"a union of itself in an object", "type J = string | { k: J };\nconst j: J = \"a\";\n", "a union that refers to itself, J, is not supported yet"},

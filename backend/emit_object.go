@@ -96,6 +96,10 @@ func (e *emitter) noteShapes(t ir.Type, at ir.Span) {
 			}
 			e.noteShapes(t.Sig.Result, at)
 		}
+	case ir.KindUnion:
+		for _, m := range t.Union.Members {
+			e.noteShapes(ir.ObjectOf(m), at)
+		}
 	case ir.KindPromise, ir.KindArray, ir.KindMaybe, ir.KindDict:
 		if t.Elem != nil {
 			e.noteShapes(*t.Elem, at)

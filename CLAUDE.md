@@ -284,7 +284,7 @@ bodyless overloads) is not legal in a `.ts` file, which is why workload B is
 491 files rather than 3000. The table also predates the rebase onto
 `microsoft/TypeScript`, so re-measure before comparing against it.
 
-## Current phase: **S2**, object types (steps 1 to 3 of 8 done)
+## Current phase: **S2**, object types (steps 1 to 4 of 8 done)
 
 P0–P5, M1–M7 and S1 are done. cakebear is a **back-end server compiler**
 (zob, 2026-11-10): the roadmap after M7 is ordered by what a TypeScript
@@ -329,11 +329,16 @@ What each step lowers and refuses, its tests and its measurements are in
   `Object.entries` as a value and `Object.fromEntries`; JSON cast into a
   tuple (`lower/tuple.go`, `runtime/tuple.go`).
 
-**Next: step 4,** unions of objects narrowed by a tag, `in` or a boolean
-tag's truthiness, `switch`, and `Promise.allSettled`, with `Promise.all`
-of different types held whole, which step 3 left refused. Then 5,
-intersections and casts between held types; 6, functions in properties and object spread; 7, the race rule
-over all of it; 8, the reference server, the re-measurement and docs.
+- 4: unions of objects, narrowed wherever the checker narrows (a tag, a
+  boolean tag's truthiness, `in`, a type guard), `switch` with
+  fall-through, JSON cast into a tagged union, `Promise.allSettled`, and
+  `Promise.all` of different types held whole (`lower/union.go`,
+  `lower/switch.go`, `runtime/union.go`).
+
+**Next: step 5,** intersections of the program's own shapes, brands on
+primitives, and `as` and `satisfies` between held types. Then 6,
+functions in properties and object spread; 7, the race rule over all of
+it; 8, the reference server, the re-measurement and docs.
 
 Open beside the steps:
 - **The Hono binding spike** is due before step 8 (S4, below).

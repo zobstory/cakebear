@@ -140,7 +140,7 @@ func keptAs(held func() ir.Expr, t ir.Type, truthy bool) ir.Expr {
 // array, a function, a promise or a host value.
 func alwaysTruthy(t ir.Type) bool {
 	switch t.Kind {
-	case ir.KindObject, ir.KindArray, ir.KindDict, ir.KindFunc, ir.KindPromise, ir.KindHost:
+	case ir.KindObject, ir.KindArray, ir.KindDict, ir.KindFunc, ir.KindPromise, ir.KindHost, ir.KindUnion:
 		return true
 	}
 	return false

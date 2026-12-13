@@ -431,7 +431,7 @@ func TestAsyncRefusals(t *testing.T) {
 		{"delay that is not a number", "setTimeout(() => {}, i32(1));\n", "setTimeout's delay must be a number, not a i32"},
 		{"clearTimeout arity", "clearTimeout();\n", "clearTimeout takes 1 argument, got 0"},
 		{".then", g + "g().then((v) => {});\n", "promise methods such as .then are not supported yet; use await"},
-		{"Promise statics", g + "Promise.allSettled([g()]);\n", "Promise.allSettled is not supported yet"},
+		{"Promise statics", g + "Promise.any([g()]);\n", "Promise.any is not supported yet"},
 		{"logging a promise", g + "console.log(g());\n", "console.log cannot print a promise yet"},
 		// Every declaration of Promise must be in a bundled lib: a program that
 		// augments it has added members with nothing behind them.

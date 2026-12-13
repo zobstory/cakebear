@@ -20,6 +20,10 @@ func usedShapes(p *ir.Program, all []*ir.Shape) []*ir.Shape {
 			for _, f := range t.Shape.Fields {
 				mark(f.Type)
 			}
+		case ir.KindUnion:
+			for _, m := range t.Union.Members {
+				mark(ir.ObjectOf(m))
+			}
 		case ir.KindArray, ir.KindPromise, ir.KindMaybe, ir.KindDict:
 			if t.Elem != nil {
 				mark(*t.Elem)

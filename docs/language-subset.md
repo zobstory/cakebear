@@ -122,7 +122,7 @@ Flows are exact (M4 plan D5): a value of one shape can't fill a slot of
 another, even where TypeScript allows an object with more fields. Refused by
 name: an index signature beside named properties (a dictionary since S2
 step 1, below), unions (but for
-M5's maybes) and intersections, classes, methods and accessors, computed, numeric and
+M5's maybes, and of objects since S2 step 4, below) and intersections, classes, methods and accessors, computed, numeric and
 integer-like keys, `__proto__`, spread (but for M5's conditional spread),
 and `console.log` of a value holding a function (a Go
 func has no name to print).
@@ -332,7 +332,8 @@ returning never as the default of `??` or a branch of `?:`; and a request
 handler or a spawned function using an unknown created outside it, which
 may hold an object that can change.
 
-Refused by name: other unions, a type that is only null or undefined, an
+Refused by name: other unions (of objects since S2 step 4, below), a type
+that is only null or undefined, an
 optional call `f?.()` (calling a function that may be empty), `??=` as a
 value, `||=` and `&&=` (truthiness, step 7), `delete` as a value or of
 anything but an object's property, `in` with a key not written as a string
@@ -430,9 +431,58 @@ type than the array's elements, past its literal's end (`const [a, b = 4]
 = [o]`); a destructuring
 assignment with a rest element, a default, or a target that isn't a
 variable (`[xs[0], xs[1]] = …`); `Object.fromEntries` of anything but an
-array of pairs with string keys; and `Promise.all` of promises of
-different types held whole (destructure it, `const [a, b] = await
-Promise.all([…])`, as since S1).
+array of pairs with string keys. (`Promise.all` of promises of different
+types held whole was refused until step 4.)
+
+Since S2 step 4 (`lower/union.go`, `lower/switch.go`,
+`backend/runtime/union.go`), unions of objects and `switch`:
+- a union of object types, `Circle | Square`, of interfaces, aliases and
+  object types written in place, with `null` or `undefined` beside them,
+  in any slot: a variable, a parameter, a result, a property, an array's
+  or a dictionary's element, and through `async` and `spawn`. A union may
+  name itself (`type Tree = Leaf | { left: Tree; right: Tree }`). Members
+  that differ only in their literal types, `{ kind: "a"; n: number } |
+  { kind: "b"; n: number }`, are one shape, and the union is that shape;
+- an object literal in a union's slot is the member TypeScript lets it be
+  that declares every property it writes, and a value of a member, or of
+  a union of some members, fills the union's slot;
+- narrowing, wherever TypeScript's checker narrows: a tag compared with
+  `===`, `!==` or a `switch`, a boolean tag's truthiness (`if (r.ok)`),
+  `"key" in x`, a type guard (`x is Circle`), `=== undefined` on a maybe
+  of one, and the `else` of each. A narrowed value is the same object: no
+  copy, and `===` is identity;
+- a property every member has, with one type, read with no narrowing
+  (`shape.kind`), and `?.` on a maybe of a union;
+- printing, `JSON.stringify`, and a checked cast, `JSON.parse(s) as
+  Event` or a typed slot: of a **tagged** union, one with a property every
+  member requires whose literal types tell the members apart. The cast
+  reads the tag, checks the member it names, and throws a TypeError where
+  the tag is missing or no member's (an accepted difference);
+- `switch`, over any type `===` compares: `case`s tested in order, each
+  expression evaluated only until one matches, `default` wherever it is
+  written, fall-through, `break`, and `return`, `throw` and `continue`
+  from inside one. The discriminant is evaluated once;
+- `Promise.allSettled(ps)` of an array of promises of one type, or of a
+  literal of them: every outcome in order, as the library's
+  `PromiseSettledResult<T>`, narrowed by `status`. A rejection's `reason`
+  is an `unknown` (the library says `any`), so `r.reason instanceof Error`
+  narrows it;
+- `Promise.all([pa, pb])` of promises of different types held whole,
+  `const t = await Promise.all([…])`, as the tuple it is;
+- the race rule: a union is its members. A handler shares one only when
+  every member is frozen, and a readonly member can't fill a slot of a
+  union whose member can be written.
+
+Refused by name: a union of an object and a primitive, or of primitives
+(`string | number`: the mixed-unions question); a property whose type
+differs between members, read before narrowing; a value narrowed to
+`never` (`const _: never = x`: throw an Error in its place); an object
+literal that could be more than one member; a cast into a union with no
+tag; `in` with a key no member declares; destructuring a union; `filter`
+with a callback TypeScript infers as a type guard, narrowing `(A | B)[]`
+to `B[]` (annotate the callback `: boolean`, and narrow each element
+where it is used); a name declared in one `case` and used in another
+(declare it before the `switch`); and `Promise.any`.
 
 Names TypeScript allows and Go doesn't are escaped (`backend/mangle.go`):
 `$`, combining marks (an `é` written as `e` and U+0301), the joiners U+200C
@@ -444,7 +494,7 @@ each reached `go build` and failed there.
 
 Not yet: mixed-type `+`, RegExp, `var`, loose equality, classes,
 generics, imports from anything but `node:http` and the program's own
-modules, `for…in`, `do…while`, `switch`, bitwise operators, `**` (it waits
+modules, `for…in`, `do…while`, bitwise operators, `**` (it waits
 for `Math`, since Go's `math.Pow` differs from V8's in the last bit);
 calling anything but a name or a `node:http` member (`f()()`); named function
 expressions; rest parameters; overloaded or
@@ -455,8 +505,8 @@ libs declare them. A program's own function of the same name is unaffected.
 
 Not yet, from M2, each refused by name:
 - an async `return p` of a promise inside a try (S1 step 4);
-- `.then`, `.catch`, `.finally`, `Promise.allSettled` and `Promise.any`
-  (`all`, `race`, `resolve` and `reject` since S1 step 4);
+- `.then`, `.catch`, `.finally` and `Promise.any` (`all`, `race`,
+  `resolve` and `reject` since S1 step 4, `allSettled` since S2 step 4);
 - an async executor;
 - a string timer handler, extra timer arguments, or a missing delay;
 - a request handler that reaches a promise declared outside it (the race

@@ -46,6 +46,9 @@ func (l *lowerer) inExpr(n *ast.Node, b *ast.BinaryExpression) ir.Expr {
 		return nil
 	}
 	t := obj.ExprType()
+	if t.Kind == ir.KindUnion {
+		return l.unionHas(n, key.Text(), obj) // union.go
+	}
 	if t.Kind != ir.KindObject {
 		l.failf(n, "in on %s is not supported yet; it takes an object", aType(t))
 		return nil

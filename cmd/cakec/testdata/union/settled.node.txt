@@ -1,0 +1,18 @@
+[
+  'fulfilled',
+  'rejected',
+  'fulfilled',
+  'rejected',
+  'rejected',
+  'fulfilled'
+] { status: 'fulfilled', value: 2 } { status: 'rejected', reason: 'plain string' }
+[{"status":"fulfilled","value":2},{"status":"rejected","reason":{}},{"status":"fulfilled","value":42},{"status":"rejected","reason":"plain string"},{"status":"rejected","reason":{}},{"status":"fulfilled","value":14}]
+3
+[ 'boom -1' ] false
+43
+[ 'plain string' ] false
+[ 'typed' ] true
+15
+3 6
+[]
+[ 'sync', 'settled 2', 'rejected' ]

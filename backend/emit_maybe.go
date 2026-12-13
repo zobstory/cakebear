@@ -264,7 +264,7 @@ var directToString = map[ir.Type]string{
 // is shared, as JavaScript shares it.
 func cloned(t ir.Type) bool {
 	switch t.Kind {
-	case ir.KindObject, ir.KindArray, ir.KindDict:
+	case ir.KindObject, ir.KindArray, ir.KindDict, ir.KindUnion:
 		return true
 	case ir.KindMaybe:
 		return t.Elem != nil && cloned(*t.Elem)

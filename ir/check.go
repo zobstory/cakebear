@@ -54,6 +54,15 @@ func (p *Program) checkType(t Type) error {
 		if s := t.Shape; s == nil || s.ID < 0 || s.ID >= len(p.Shapes) || p.Shapes[s.ID] != s {
 			return fmt.Errorf("an object of %s, which is not one of the program's shapes", t.Shape)
 		}
+	case KindUnion:
+		if t.Union == nil || len(t.Union.Members) < 2 {
+			return errors.New("a union of fewer than two shapes")
+		}
+		for _, m := range t.Union.Members {
+			if err := p.checkType(ObjectOf(m)); err != nil {
+				return err
+			}
+		}
 	case KindArray, KindPromise, KindDict:
 		if t.Elem == nil {
 			return fmt.Errorf("%s has no element type", t)
@@ -142,6 +151,8 @@ func (p *Program) checkNode(node any) error {
 		return checkAppend(n)
 	case *DictLit, *DictGet, *DictHas, *DictSet, *DictDelete, *ObjectList:
 		return checkDictNode(n) // dict.go
+	case *Widen, *Narrow, *UnionGet, *UnionHas:
+		return checkUnion(n.(Expr)) // union.go
 	case *Entries:
 		return checkEntries(n.Dict.ExprType(), n.Typ) // tuple.go
 	case *FromEntries:

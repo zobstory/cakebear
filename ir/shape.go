@@ -97,6 +97,9 @@ func (s *Shape) addName(name string) {
 type Shapes struct {
 	list  []*Shape
 	byKey map[string]*Shape
+
+	unions     map[string]*Union // union.go
+	unionCount int
 }
 
 // Intern returns the one shape with these fields, in whatever order they are
@@ -195,6 +198,10 @@ func writeTypeKey(b *strings.Builder, t Type) {
 			return
 		}
 		b.WriteString("#" + strconv.Itoa(t.Shape.ID))
+	case KindUnion:
+		if t.Union != nil {
+			b.WriteString("|" + strconv.Itoa(t.Union.ID))
+		}
 	case KindPromise, KindArray, KindMaybe, KindDict:
 		b.WriteByte('<')
 		if t.Elem != nil {

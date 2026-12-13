@@ -21,23 +21,31 @@ import (
 //
 // A union that refers to itself, `type J = string | J[]`, has no end to map:
 // it is refused where it comes round again, which without the check
-// overflowed the stack, past every catch.
+// overflowed the stack, past every catch. A union of objects that does, as
+// a tree's `Leaf | Node` does, is reserved there instead (unionAgain).
 func (l *lowerer) unionType(t *checker.Type) ir.Type {
-	if l.p.unions[t] {
-		l.because("a union that refers to itself, " + l.checker.TypeToString(t) + ", is not supported yet")
-		return ir.Invalid
+	if _, pending := l.p.unions[t]; pending {
+		return l.unionAgain(t) // union.go: one of objects may
 	}
 	if l.p.unions == nil {
-		l.p.unions = map[*checker.Type]bool{}
+		l.p.unions = map[*checker.Type]*ir.Union{}
 	}
-	l.p.unions[t] = true
-	defer delete(l.p.unions, t)
-	return l.unionOf(t.Types())
+	l.p.unions[t] = nil
+	logged := len(l.p.objectLog)
+	typ := l.unionOf(typeName(t), t.Types())
+	reserved := l.p.unions[t]
+	delete(l.p.unions, t)
+	if reserved != nil {
+		return l.unionDefined(t, reserved, typ, logged)
+	}
+	return typ
 }
 
 // unionOf is unionType of a union's members.
-func (l *lowerer) unionOf(members []*checker.Type) ir.Type {
+func (l *lowerer) unionOf(name string, members []*checker.Type) ir.Type {
 	elem, empty := ir.Invalid, false
+	var objects []*checker.Type // the members that are objects, and their shapes
+	var shapes []*ir.Shape
 	for _, m := range members {
 		if m.Flags()&(checker.TypeFlagsNull|checker.TypeFlagsUndefined) != 0 {
 			empty = true
@@ -50,16 +58,18 @@ func (l *lowerer) unionOf(members []*checker.Type) ir.Type {
 		case mt == ir.Void:
 			l.because("a union with void is not supported yet")
 			return ir.Invalid
+		case mt.Kind == ir.KindObject && !mt.IsTuple() && (elem == ir.Invalid || len(objects) > 0):
+			objects, shapes = append(objects, m), append(shapes, mt.Shape) // union.go
+			elem = mt
 		case elem == ir.Invalid:
 			elem = mt
 		case !mt.Equal(elem):
-			if mt.Kind == ir.KindObject && elem.Kind == ir.KindObject {
-				l.because("unions of object types are not supported yet")
-			} else {
-				l.because("a union of a " + elem.String() + " and a " + mt.String() + " is not supported yet")
-			}
+			l.because("a union of " + aType(elem) + " and " + aType(mt) + " is not supported yet")
 			return ir.Invalid
 		}
+	}
+	if len(objects) > 1 {
+		elem = l.objectUnion(name, objects, shapes)
 	}
 	switch {
 	case elem == ir.Invalid:
@@ -91,6 +101,9 @@ func (l *lowerer) storedMaybe(n *ast.Node) (ir.Type, bool) {
 // type it narrowed it to (M6 plan D5).
 func narrowed(read ir.Expr, use ir.Type, span ir.Span) ir.Expr {
 	t := read.ExprType()
+	if v, ok := narrowedUnion(read, use, span); ok { // union.go
+		return v
+	}
 	switch {
 	case t.Kind == ir.KindMaybe && use.Equal(*t.Elem):
 		return &ir.Unwrap{Value: read, Typ: use, Span: span}
@@ -104,6 +117,9 @@ func narrowed(read ir.Expr, use ir.Type, span ir.Span) ir.Expr {
 // or an unknown, which a read is narrowed from (narrowed).
 func (l *lowerer) stored(n *ast.Node) (ir.Type, bool) {
 	if t, ok := l.storedMaybe(n); ok {
+		return t, true
+	}
+	if t, ok := l.storedUnion(n); ok { // union.go
 		return t, true
 	}
 	return l.storedUnknown(n)
@@ -244,7 +260,8 @@ func (l *lowerer) maybeOperands(n *ast.Node, op ir.BinaryOp, left, right ir.Expr
 	if op != ir.OpEqual && op != ir.OpNotEqual {
 		return left, right, true
 	}
-	left, right = tested(left), tested(right) // dict.go: no key is no equal
+	left, right = tested(left), tested(right)                                              // dict.go: no key is no equal
+	left, right = widenedInto(left, right.ExprType()), widenedInto(right, left.ExprType()) // union.go
 	lt, rt := left.ExprType(), right.ExprType()
 	switch {
 	case lt.Kind == ir.KindMaybe && rt.Kind != ir.KindMaybe && rt.Equal(*lt.Elem):
