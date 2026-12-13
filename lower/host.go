@@ -260,6 +260,9 @@ func (l *lowerer) property(n *ast.Node) ir.Expr {
 		}
 		return &ir.HostProp{Prop: prop, Recv: recv, Typ: t, Span: l.span(n)}
 	}
+	if l.brandProperty(n) { // intersection.go
+		return nil
+	}
 	if v, ok := l.fieldGet(n); ok {
 		return v
 	}

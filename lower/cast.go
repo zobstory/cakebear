@@ -11,12 +11,15 @@ import (
 // T (backend/emit_decode.go), which throws a TypeError naming the path where
 // u doesn't fit. Node erases every cast and carries on: an accepted
 // difference. So does the `any` of JSON.parse or res.json() filling a slot
-// of a data type, `const r: T = JSON.parse(s)` (decodeAny).
+// of a data type, `const r: T = JSON.parse(s)` (decodeAny). A cast between
+// two held types is castHeld's (intersection.go).
 
 // cast lowers `e as T`, `<T>e` and `e satisfies T`.
 func (l *lowerer) cast(n *ast.Node) ir.Expr {
-	inner := n.Expression()
-	v := l.exprOf(inner)
+	// Not held to a slot (fit): the checker gives a cast's operand the
+	// cast's type for one, through parentheses too, and the cast is what
+	// takes it there.
+	v := l.exprOf(ast.SkipParentheses(n.Expression()))
 	if v == nil {
 		return nil
 	}
@@ -36,11 +39,8 @@ func (l *lowerer) cast(n *ast.Node) ir.Expr {
 			return nil
 		}
 		return &ir.Decode{Value: v, Typ: target, Cast: l.checker.TypeToString(l.checker.GetTypeAtLocation(n)), Span: l.span(n)}
-	case v.ExprType().Equal(target):
-		return v // `"a" as Mode`: the value is the type already
 	}
-	l.failf(n, "a cast from %s to %s is not supported yet: cakebear casts only from an unknown, which it checks", aType(v.ExprType()), aType(target))
-	return nil
+	return l.castHeld(n, v, target) // intersection.go
 }
 
 // decodeAny is v, the unknown of an expression TypeScript types `any`

@@ -232,6 +232,9 @@ func (l *lowerer) readonlyFlow(src, dst *checker.Type, seen map[[2]*checker.Type
 	case ir.KindMaybe:
 		return l.readonlyFlow(c.GetNonNullableType(src), c.GetNonNullableType(dst), seen)
 	case ir.KindArray:
+		if l.isReadonlyArray(src) && !l.isReadonlyArray(dst) { // only a cast gets here: TypeScript refuses the flow
+			return c.TypeToString(src) + " is readonly, and " + c.TypeToString(dst) + " is not"
+		}
 		return l.readonlyFlow(c.GetElementTypeOfArrayType(src), c.GetElementTypeOfArrayType(dst), seen)
 	case ir.KindPromise:
 		return l.readonlyFlow(c.GetPromisedTypeOfPromise(src), c.GetPromisedTypeOfPromise(dst), seen)

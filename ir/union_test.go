@@ -81,6 +81,8 @@ func TestValidateChecksUnions(t *testing.T) {
 		{"a read as the wrong type", &UnionGet{Object: id("ab", ab), Name: "k", Typ: Number}, "k of an AB read as a number"},
 		{"a read through an object", &UnionGet{Object: id("a", ObjectOf(a)), Name: "k", Typ: String}, "a property of an A read as a union's"},
 		{"in over an object", &UnionHas{Object: id("a", ObjectOf(a)), Name: "k"}, "`in` over an A as over a union"},
+		{"a cast to no member", &Narrow{Value: id("ab", ab), Typ: ObjectOf(c), Cast: "C"}, "an AB narrowed to a C"},
+		{"a cast of a maybe to a bare union", &Narrow{Value: id("mabc", MaybeOf(abc)), Typ: ab, Cast: "AB"}, "narrowed to an AB"},
 		// Inspect must look inside each node.
 		{"a bad node widened", &Widen{Value: &Narrow{Value: id("a", ObjectOf(a)), Typ: ObjectOf(a)}, Typ: ab}, "an A narrowed to an A"},
 		{"a bad node read", &UnionGet{Object: &Widen{Value: id("c", ObjectOf(c)), Typ: ab}, Name: "k", Typ: String}, "a C widened to an AB"},
@@ -98,6 +100,8 @@ func TestValidateChecksUnions(t *testing.T) {
 		&Narrow{Value: id("ab", ab), Typ: ObjectOf(a)},
 		&Narrow{Value: id("abc", abc), Typ: ab},
 		&Narrow{Value: id("mab", MaybeOf(ab)), Typ: MaybeOf(ObjectOf(a))},
+		&Narrow{Value: id("abc", abc), Typ: ab, Cast: "AB"},
+		&Narrow{Value: id("mab", MaybeOf(ab)), Typ: MaybeOf(ObjectOf(a)), Cast: "A | undefined"},
 		&UnionGet{Object: id("abc", abc), Name: "k", Typ: String},
 		&UnionHas{Object: id("ab", ab), Name: "s"},
 	} {

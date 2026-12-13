@@ -158,3 +158,21 @@ func TestMember(t *testing.T) {
 	}()
 	Member[*testDog](Object(cat), "p", "Dog")
 }
+
+// TestCastMismatch: the program's own cast of a union's value to a member
+// it isn't throws a TypeError a program can catch, saying which member it
+// is and the type the cast named.
+func TestCastMismatch(t *testing.T) {
+	t.Parallel()
+	defer func() {
+		thrown, _ := recover().(*Thrown)
+		if thrown == nil {
+			t.Fatal("a cast to another member returned, want a TypeError")
+		}
+		const want = "cast to Found | undefined of a Missing, which isn't one"
+		if e, ok := thrown.V.(*Error); !ok || e.Message() != want || e.Name() != "TypeError" {
+			t.Errorf("threw %v, want the TypeError %q", thrown.V, want)
+		}
+	}()
+	CastMismatch("a Missing", "Found | undefined", nil)
+}

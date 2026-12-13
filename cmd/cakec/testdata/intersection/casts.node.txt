@@ -1,0 +1,9 @@
+1 true true { a: 1 }
+true true true true 1 one
+true true { a: 1 } 1
+{ k: 'two', s: 's' } undefined s
+true s
+true
+[ 's', 'two', 's' ]
+{ a: 1, b: 'x' } [ 'get' ] 5 [ 1, 2 ] [] { k: 5 } [ 'a', 1 ] { mode: 'dev', ports: [ 80, 443 ] } 443
+true 1

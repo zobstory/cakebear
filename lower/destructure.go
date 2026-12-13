@@ -51,6 +51,10 @@ func (l *lowerer) shorthand(p *ast.Node) ir.Expr {
 		l.failf(p, "%s has a type the backend cannot represent yet%s", p.Name().Text(), l.reason())
 		return nil
 	}
+	m, held := l.heldMissing(sym) // dict.go: `const v = d[k]` is stored as a maybe
+	if held {
+		t = m
+	}
 	name, module := declaredName(sym), topLevelModule(sym)
 	if module == "" {
 		name = p.Name().Text()
@@ -60,7 +64,11 @@ func (l *lowerer) shorthand(p *ast.Node) ir.Expr {
 	// `if (x === undefined) return`. The name's type is the property's, which
 	// is the value's as narrowed; GetTypeOfSymbolAtLocation at the name gives
 	// the declared one, the name being the property's declaration.
-	return narrowed(read, l.typeOf(p.Name()), l.span(p))
+	v := narrowed(read, l.typeOf(p.Name()), l.span(p))
+	if u, ok := v.(*ir.Unwrap); ok && held {
+		u.Missing = true // used as its value, as a bare read of it is (missingRead)
+	}
+	return v
 }
 
 // destructure lowers `const { … } = init` (or let), declared at n: init into

@@ -1,0 +1,8 @@
+[ 'u-1', 'u-1', 'U-1', 'u-1!' ] 3 true { 'u-1': 'Ann' } 5 10 11 true false [ 5, 10 ]
+[ '{"u":"u-1","len":5,"on":true}' ]
+[ 'a', 'b' ] false [ 1, 1 ]
+[ undefined, 'z' ]
+{ id: 'u-9', n: 2 } 3
+[ 'b.c' ]
+[ 'invalid' ]
+3 10 false 5cm
