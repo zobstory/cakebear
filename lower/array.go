@@ -338,6 +338,9 @@ func (l *lowerer) forOf(n *ast.Node) []ir.Stmt {
 		return nil
 	}
 	decl := list.Declarations.Nodes[0]
+	if out, handled := l.forEntries(n, decl, list.Flags&ast.NodeFlagsConst == 0); handled {
+		return out
+	}
 	t := l.typeOf(s.Expression)
 	if t.Kind != ir.KindArray {
 		l.failf(s.Expression, "for…of over %s is not supported yet; only over an array", aType(t))

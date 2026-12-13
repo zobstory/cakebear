@@ -362,6 +362,16 @@ Since S2 step 1 (`lower/dict.go`, `backend/runtime/dict.go`), dictionaries:
   member read or called on a missing value throws Node's TypeError. Used as
   a V anywhere else, a missing key stops the program, saying so (the
   accepted differences).
+- since step 2 (`lower/objectlist.go`): `Object.keys(o)` of a dictionary
+  or an object, `Object.values(d)` and `Object.hasOwn(d, k)` of a
+  dictionary, each list a new array in the order Node lists it; and
+  `for (const [k, v] of Object.entries(d))`, with `[k]` and `[, v]`, over
+  a snapshot of the entries, as Node's is, so the body may write `d`;
+- since step 2: a checked cast into a dictionary, `JSON.parse(s) as
+  Record<string, T>` or a typed slot, and a dictionary inside any type a
+  cast decodes. Every value is checked against T, the keys are kept in
+  V8's order, and `__proto__` is a key like any other, as JSON.parse
+  makes it.
 - the race rule: a dictionary is an object. A handler shares one only when
   it is frozen, a const typed `Readonly<Record<…>>` (or a `readonly` index
   signature) down to its values and built from literals; and a readonly
@@ -373,8 +383,11 @@ holds itself, a spread into a dictionary's literal and `__proto__: v` in
 one, `d.toString` and every object's other members read by dot, `join`
 over dictionaries, calling a function straight from a read (`d[k](x)`:
 hold it in a const first, and test the key with `in`, since a missing one
-stops the program there), and a cast of JSON into a dictionary, with
-`Object.keys` and its kin (S2 step 2).
+stops the program there). Of Object's statics: `Object.entries` as a
+value or with its entry held whole, and `Object.fromEntries` (both need
+tuples, S2 step 3); `Object.values`, `entries` and `hasOwn` of an object
+that isn't a dictionary; a nested pattern or a default in an entry's
+destructuring; and every other static (`assign`, `freeze`, …).
 
 Names TypeScript allows and Go doesn't are escaped (`backend/mangle.go`):
 `$`, combining marks (an `é` written as `e` and U+0301), the joiners U+200C

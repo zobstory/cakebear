@@ -118,7 +118,7 @@ func Decodable(t Type) string {
 		return ""
 	case KindError:
 		return ""
-	case KindMaybe, KindArray:
+	case KindMaybe, KindArray, KindDict:
 		if t.Elem == nil {
 			return "an incomplete type"
 		}
