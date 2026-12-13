@@ -48,14 +48,9 @@ func (l *lowerer) objectCall(n *ast.Node) (ir.Expr, bool) {
 	case "keys", "values":
 	case "hasOwn":
 		want = 2
-	case "entries":
-		l.failf(n, "Object.entries as a value is an array of tuples, which is not supported yet; loop over it as `for (const [k, v] of Object.entries(d))`")
-		return nil, true
-	case "fromEntries":
-		l.failf(n, "Object.fromEntries takes an array of tuples, which is not supported yet")
-		return nil, true
+	case "entries", "fromEntries":
 	default:
-		l.failf(n, "Object.%s is not supported yet; only Object.keys, Object.values, Object.hasOwn, and Object.entries in a for…of", name)
+		l.failf(n, "Object.%s is not supported yet; only Object.keys, Object.values, Object.entries, Object.fromEntries and Object.hasOwn", name)
 		return nil, true
 	}
 	for _, a := range args {
@@ -67,6 +62,9 @@ func (l *lowerer) objectCall(n *ast.Node) (ir.Expr, bool) {
 	if len(args) != want {
 		l.invalidf(n, "Object.%s takes %d argument(s)", name, want)
 		return nil, true
+	}
+	if name == "entries" || name == "fromEntries" {
+		return l.entriesOf(n, name, args[0]), true // tuple.go
 	}
 	o := l.expr(args[0])
 	if o == nil {
@@ -110,8 +108,7 @@ func (l *lowerer) forEntries(n *ast.Node, decl *ast.Node, mutable bool) ([]ir.St
 	}
 	pattern := decl.Name()
 	if pattern.Kind != ast.KindArrayBindingPattern {
-		l.failf(pattern, "an entry held whole is a tuple, which is not supported yet; destructure it, as in `for (const [k, v] of Object.entries(d))`")
-		return nil, true
+		return nil, false // an entry held whole: a loop over the pairs (tuple.go)
 	}
 	var names [2]*ast.Node // the key's and the value's, nil where the pattern has none
 	for i, e := range pattern.AsBindingPattern().Elements.Nodes {

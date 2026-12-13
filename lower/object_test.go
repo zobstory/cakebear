@@ -132,7 +132,7 @@ func TestObjectRefusals(t *testing.T) {
 		{"a wider object returned", "interface P { x: number }\ninterface P3 { x: number; z: number }\nfunction f(a: P3): P {\n  return a;\n}\n", "a P3 can't be used as a P"},
 		{"a wider object in a field", "interface P { x: number }\ninterface P3 { x: number; z: number }\ninterface Box { p: P }\nconst a: P3 = { x: 1, z: 2 };\nconst b: Box = { p: a };\n", "a P3 can't be used as a P"},
 		{"a union", "const u: { a: number } | { b: string } = { a: 1 };\n", "unions of object types are not supported yet"},
-		{"a tuple property", "interface Pair { p: [number, string] }\nfunction size(b: Pair): number {\n  return 1;\n}\n", "property `p`: tuples are not supported yet"},
+		{"a tuple property", "interface Pair { p: [number, string?] }\nfunction size(b: Pair): number {\n  return 1;\n}\n", "property `p`: a tuple with an optional or a rest element is not supported yet"},
 		{"logging an object holding a function", "const o: { f: () => number } = { f: (): number => 1 };\nconsole.log(o);\n", "console.log cannot print a { f: () => number } yet: it holds a function"},
 		{"a recursive type failing partway", "interface A { d: D; bad: string | number }\ninterface D { a: A }\nfunction f(d: D): number {\n  return 1;\n}\n", "property `bad`: a union of a"},
 		// X fails after Y was classified against X's reserved shape: Y must

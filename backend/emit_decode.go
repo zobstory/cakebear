@@ -62,7 +62,11 @@ func (e *emitter) decoderFor(t ir.Type) string {
 	case ir.KindDict:
 		body = fmt.Sprintf("\treturn %s.DecodeDict(v, at, %s)\n", rtPkg, e.decoderFor(*t.Elem))
 	case ir.KindObject:
-		body = e.shapeDecoder(t.Shape, goT)
+		if t.Shape.Tuple {
+			body = e.tupleDecoder(t.Shape, goT) // emit_tuple.go
+		} else {
+			body = e.shapeDecoder(t.Shape, goT)
+		}
 	default:
 		body = "\tpanic(\"cakebear: no decoder for " + t.String() + "\")\n"
 	}
@@ -82,6 +86,9 @@ func wantOf(t ir.Type) string {
 	case ir.KindArray:
 		return "an array"
 	case ir.KindObject, ir.KindDict:
+		if t.IsTuple() {
+			return "an array"
+		}
 		return "an object"
 	case ir.KindError:
 		return "an Error"

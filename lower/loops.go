@@ -28,6 +28,9 @@ func (l *lowerer) exprStatement(stmt, expr *ast.Node) []ir.Stmt {
 	}
 	if expr.Kind == ast.KindBinaryExpression {
 		if bin := expr.AsBinaryExpression(); bin.OperatorToken.Kind == ast.KindEqualsToken {
+			if out, ok := l.destructuringAssign(stmt, bin); ok { // tuple.go
+				return out
+			}
 			return l.assignment(stmt, bin)
 		}
 	}

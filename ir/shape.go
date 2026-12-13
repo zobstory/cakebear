@@ -37,6 +37,9 @@ type Shape struct {
 	// Names are the interfaces and type aliases that declare the shape, for
 	// messages only: a shape is its fields, whatever it was called.
 	Names []string
+	// Tuple marks a tuple's shape, its fields named by their positions
+	// (tuple.go): an array at run time, where any other shape is an object.
+	Tuple bool
 	// pending marks a shape reserved and not yet defined (Shapes.Reserve).
 	pending bool
 }
@@ -55,6 +58,9 @@ func (s *Shape) Index(name string) int {
 func (s *Shape) String() string {
 	if s == nil {
 		return "{ invalid }"
+	}
+	if s.Tuple {
+		return s.tupleString() // tuple.go
 	}
 	if len(s.Names) > 0 {
 		return s.Names[0]

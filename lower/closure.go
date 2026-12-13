@@ -172,9 +172,6 @@ func (l *lowerer) closureShapeOK(n *ast.Node) bool {
 		case param.Name() == nil:
 			l.invalidf(p, "a parameter with no name")
 			ok = false
-		case param.Name().Kind == ast.KindArrayBindingPattern:
-			l.failf(p, "array destructuring is not supported yet")
-			ok = false
 		case param.Name().Kind == ast.KindIdentifier && param.Name().Text() == "this":
 			l.failf(p, "a this parameter is not supported yet")
 			ok = false

@@ -99,6 +99,10 @@ func nodeWrites(t ir.Type) string {
 	switch t.Kind {
 	case ir.KindArray:
 		return "its elements joined with commas"
+	case ir.KindObject:
+		if t.IsTuple() {
+			return "its elements joined with commas"
+		}
 	case ir.KindFunc:
 		return "its source text"
 	case ir.KindPromise:

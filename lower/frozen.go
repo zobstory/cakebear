@@ -71,6 +71,9 @@ func (l *lowerer) deepReadonly(t *checker.Type, seen map[*checker.Type]bool) str
 		seen = map[*checker.Type]bool{}
 	}
 	seen[t] = true
+	if checker.IsTupleType(t) {
+		return l.tupleReadonly(t, seen) // tuple.go
+	}
 	switch it := l.typeFromType(t); it.Kind {
 	case ir.KindMaybe:
 		// Frozen when what it may hold is; null and undefined are values.
@@ -209,6 +212,9 @@ func (l *lowerer) readonlyFlow(src, dst *checker.Type, seen map[[2]*checker.Type
 	kind := l.typeFromType(dst).Kind
 	if l.typeFromType(src).Kind != kind {
 		return ""
+	}
+	if checker.IsTupleType(src) || checker.IsTupleType(dst) {
+		return l.tupleFlow(src, dst, seen) // tuple.go
 	}
 	switch kind {
 	case ir.KindMaybe:

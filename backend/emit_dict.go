@@ -59,6 +59,9 @@ func (e *emitter) dictExpr(x ir.Expr) string {
 		}
 		return fmt.Sprintf("func(k string) bool { return %s.In(k) }(%s)", dict, e.expr(x.Key))
 	}
+	if out, ok := e.entries(x); ok { // emit_tuple.go
+		return out
+	}
 	e.unsupported = append(e.unsupported, Unsupported{Span: x.ExprSpan(), What: describeUnsupported(x)})
 	return fmt.Sprintf("#error unhandled expression %T", x)
 }
@@ -124,6 +127,10 @@ func dictOperands(x ir.Expr) ([]ir.Expr, bool) {
 		return []ir.Expr{x.Key, x.Dict}, true
 	case *ir.ObjectList:
 		return []ir.Expr{x.Object}, true
+	case *ir.Entries:
+		return []ir.Expr{x.Dict}, true
+	case *ir.FromEntries:
+		return []ir.Expr{x.Pairs}, true
 	}
 	return nil, false
 }

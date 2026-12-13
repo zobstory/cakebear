@@ -284,7 +284,7 @@ bodyless overloads) is not legal in a `.ts` file, which is why workload B is
 491 files rather than 3000. The table also predates the rebase onto
 `microsoft/TypeScript`, so re-measure before comparing against it.
 
-## Current phase: **S2**, object types (steps 1 and 2 of 8 done)
+## Current phase: **S2**, object types (steps 1 to 3 of 8 done)
 
 P0–P5, M1–M7 and S1 are done. cakebear is a **back-end server compiler**
 (zob, 2026-11-10): the roadmap after M7 is ordered by what a TypeScript
@@ -323,10 +323,16 @@ What each step lowers and refuses, its tests and its measurements are in
   destructured, with no pair built, and a checked cast of JSON into a
   dictionary (`lower/objectlist.go`, `runtime/dict_list.go`).
 
-**Next: step 3,** tuples, `as const` and array destructuring, with what
-step 2 left for them: `Object.entries` as a value and `Object.fromEntries`.
-Then 4, unions of objects and `switch`; 5, intersections and casts between
-held types; 6, functions in properties and object spread; 7, the race rule
+- 3: tuples, `as const` and array destructuring: a tuple of one type is
+  an array, one of differing types a struct that prints and serialises as
+  an array; patterns with defaults, holes and a rest; `[a, b] = [b, a]`;
+  `Object.entries` as a value and `Object.fromEntries`; JSON cast into a
+  tuple (`lower/tuple.go`, `runtime/tuple.go`).
+
+**Next: step 4,** unions of objects narrowed by a tag, `in` or a boolean
+tag's truthiness, `switch`, and `Promise.allSettled`, with `Promise.all`
+of different types held whole, which step 3 left refused. Then 5,
+intersections and casts between held types; 6, functions in properties and object spread; 7, the race rule
 over all of it; 8, the reference server, the re-measurement and docs.
 
 Open beside the steps:

@@ -2,12 +2,13 @@ package lower
 
 import (
 	"github.com/zobstory/cakebear/internal/ast"
+	"github.com/zobstory/cakebear/internal/checker"
 	"github.com/zobstory/cakebear/ir"
 )
 
 // Promise's statics and adoption (S1 plan D5): Promise.all over an array,
 // and `const [a, b] = await Promise.all([fa(), fb()])` as a form of its
-// own, since TypeScript types that a tuple the IR doesn't hold;
+// own, whose values may be of different types;
 // Promise.race; Promise.resolve and reject; and an async function's
 // `return p` and an executor's `resolve(p)` of a promise, which adopt it.
 // They run in Node's order (runtime/promise_all.go, promise_adopt.go).
@@ -84,8 +85,9 @@ func (l *lowerer) promiseCall(n *ast.Node, c *ast.CallExpression) (ir.Expr, bool
 		return &ir.HostCall{Op: ir.HostPromiseResolve, Args: []ir.Expr{v}, Typ: ir.PromiseOf(v.ExprType()), Span: span}, true
 	}
 	var ps ir.Expr
-	if args[0].Kind == ast.KindArrayLiteralExpression && l.typeFromTypeQuiet(l.checker.GetTypeAtLocation(args[0])) == ir.Invalid {
-		// TypeScript types the literal a tuple, which the IR doesn't hold.
+	if lt := l.checker.GetTypeAtLocation(args[0]); args[0].Kind == ast.KindArrayLiteralExpression &&
+		(checker.IsTupleType(lt) || l.typeFromTypeQuiet(lt) == ir.Invalid) {
+		// TypeScript types the literal a tuple, of promises and values.
 		// Whose value is dropped, all's is a promise of nothing; otherwise
 		// its elements are promises of one type, an array of them.
 		if name == "all" && dropped(n) {
@@ -190,7 +192,7 @@ func (l *lowerer) promiseArray(n, literal *ast.Node, name string) ir.Expr {
 		}
 		if len(out.Elems) > 0 && !v.ExprType().Equal(out.Elems[0].ExprType()) {
 			if name == "all" {
-				l.failf(literal, "Promise.all of promises of different types is a tuple, which is not supported yet: destructure it, `const [a, b] = await Promise.all([…])`, or await it as a statement")
+				l.failf(literal, "Promise.all of promises of different types, held whole, is not supported yet: destructure it, `const [a, b] = await Promise.all([…])`, or await it as a statement")
 			} else {
 				l.failf(literal, "Promise.race of promises of different types is not supported yet: what it settles with would be a union")
 			}

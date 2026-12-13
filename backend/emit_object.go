@@ -208,6 +208,14 @@ func (e *emitter) layout(s *ir.Shape, order []int) string {
 		return name
 	}
 	name := "ts_layout" + strconv.Itoa(len(e.layoutDecls))
+	if s.Tuple {
+		e.layoutDecls = append(e.layoutDecls, fmt.Sprintf("var %s = %s\n", name, tupleLayout(s))) // emit_tuple.go
+		if e.layouts == nil {
+			e.layouts = map[string]string{}
+		}
+		e.layouts[key] = name
+		return name
+	}
 	keys := make([]string, len(order))
 	fields := make([]string, len(order))
 	for i, f := range order {
