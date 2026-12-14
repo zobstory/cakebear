@@ -103,7 +103,28 @@ func (l *lowerer) contextualType(n *ast.Node) *checker.Type {
 	if spreadSource(n) {
 		return nil
 	}
+	if l.satisfied(n) {
+		return l.checker.GetTypeAtLocation(n)
+	}
 	return l.checker.GetContextualType(n, checker.ContextFlagsNone)
+}
+
+// satisfied reports whether n is a literal, or one nested in it, checked by
+// a `satisfies` that fills no slot of its own: `const x = { … } satisfies
+// T`. The checker gives such a literal T for a context, but the value has
+// the literal's own type, which is what x is declared as: a shape where T
+// is a dictionary, a required property where T's is optional.
+func (l *lowerer) satisfied(n *ast.Node) bool {
+	for p := n.Parent; p != nil; n, p = p, p.Parent {
+		switch p.Kind {
+		case ast.KindParenthesizedExpression, ast.KindObjectLiteralExpression, ast.KindArrayLiteralExpression, ast.KindPropertyAssignment:
+		case ast.KindSatisfiesExpression:
+			return p.Expression() == n && l.checker.GetContextualType(p, checker.ContextFlagsNone) == nil
+		default:
+			return false
+		}
+	}
+	return false
 }
 
 // slotOf maps ct, a slot's type, onto the IR. The checker types the slot of

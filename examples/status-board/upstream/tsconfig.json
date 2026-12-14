@@ -1,0 +1,9 @@
+{
+  // The stub upstream, a program of its own: see main.ts.
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true
+  },
+  "include": ["main.ts"],
+  "cakebear": { "main": "main.ts", "output": "bin/upstream" }
+}

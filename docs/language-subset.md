@@ -339,12 +339,11 @@ may hold an object that can change.
 
 Refused by name: other unions (of objects since S2 step 4 and mixed ones
 since step 6b, below), a type
-that is only null or undefined, an
-optional call `f?.()` (calling a function that may be empty), `??=` as a
+that is only null or undefined, `??=` as a
 value, `||=` and `&&=` (truthiness, step 7), `delete` as a value or of
 anything but an object's property, `in` with a key not written as a string
-or not one of the object's properties, `join` and `sort` over maybes, a `filter` that narrows its elements' type, calling a function
-that may be null or undefined, `===` on maybes of functions,
+or not one of the object's properties, `join` and `sort` over maybes, a `filter` that narrows its elements' type, `===` on maybes of functions (a name that may hold a function
+is called since S2 step 8, below),
 `JSON.stringify` of a value that may be undefined or with a space that may
 be, and a request handler reading a const maybe of a function.
 
@@ -652,6 +651,28 @@ readonly (write `readonly get: (k: string) => string`); and a readonly
 value where a bare `unknown` is wanted, a variable, a parameter, a
 result, an element, a `throw`, at any depth of the slot (give the slot
 the value's type, or pass a copy).
+
+Since S2 step 8, a function a name may hold, or nothing, is called by that
+name wherever TypeScript lets the program call it:
+- a dictionary's read kept in a const, `const h = table[k]`, which holds
+  the read's undefined as any other dictionary's does, so `if (h)`, `h ===
+  undefined`, `h ? h(x) : d` and `h?.(x)` test it as Node does;
+- an optional parameter, `cb?: (x: number) => void`, an optional property
+  read into a const, a call's result typed `F | undefined`, and a `let`;
+  narrowed, asserted (`h!(x)`) or called with `?.`;
+- one that turns out missing where the program asserted it throws Node's
+  TypeError once the arguments have run, `h is not a function`.
+
+Also since step 8: a literal checked by `satisfies` that fills no typed
+slot keeps its own type, as TypeScript declares the const: `{ ar: … }
+satisfies Record<string, T>` is a shape with the key `ar`, and `{ light,
+dark } satisfies { light: string; dark?: string }` has a required `dark`.
+Refused by name: a property read of a value a type predicate narrowed to
+a shape it isn't held as (`a is A & { kind: "u" }` of an `A | null`).
+
+In a request handler such a name must be the handler's own: one declared
+outside it is refused, as any function value the race rule can't see
+into is. A frozen table read inside the handler is the way.
 
 Names TypeScript allows and Go doesn't are escaped (`backend/mangle.go`):
 `$`, combining marks (an `é` written as `e` and U+0301), the joiners U+200C

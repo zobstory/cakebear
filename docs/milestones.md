@@ -11,7 +11,7 @@ differences" and "the type extensions" in the text below are those files and
 `CLAUDE.md`'s section. Plans and spikes named by `~/Desktop/cakebear/` paths
 are zob's, outside the repository.
 
-## S2, object types (2026-12-13 on)
+## S2, object types (2026-12-13 to 2026-12-14)
 
 S2's scope is in `CLAUDE.md`, "Current phase".
 
@@ -566,7 +566,7 @@ functions and 26 over unknowns in every slot), built before and after.
   `const h = table[k]; if (h) …`, stops the program on a missing key at
   the declaration (step 6's accepted difference), so the reference
   server tests `k in table` first. It is the idiom for such a table, and
-  a candidate for step 8.
+  a candidate for step 8, which lowers it.
 - **Tests.** `TestFrozenTablesMatchNode` runs `testdata/race/tables.ts`
   against Node's output; `TestS2ValuesInHandlersUnderRace` serves 200
   requests, 8 at a time, from a race build, a handler reading frozen
@@ -587,6 +587,150 @@ functions and 26 over unknowns in every slot), built before and after.
   result depended on), which was removed; two showed tests TypeScript
   had narrowed out of testing a union at all, rewritten over parameters;
   and one mutation didn't build, and was red once it did.
+
+Step 8, the reference server, is done (D16, done-check 12).
+- **`examples/status-board`** asks each of seven services how it is, all
+  at once, and answers with what it found. It is written the way S2's
+  forms are used: the services and the routes are frozen dictionaries,
+  the routes' entries holding each route's settings (a deadline that is a
+  number or `"default"`, a mixed union) and the function that answers it;
+  a board fans out with `Promise.allSettled` and reads each outcome, and
+  each service's status, as a tagged union in a `switch`; a service's
+  JSON body is cast into that union; a row is the status spread under
+  its name, an intersection over the union; counts are gathered by key
+  into a dictionary and listed with `Object.entries`, destructured; the
+  slowest is a tuple. Its stub upstream (`upstream/`) is a second
+  program over a frozen table of a tagged union: one service answers
+  500, one HTML, one after the deadline.
+- **It compiled as first written.** Run beside Node, one reply differed:
+  a status spread into a row lost a key the cast had kept and its type
+  doesn't name, which is the accepted difference of step 6's spread. The
+  stub answers no such key.
+- **What the example's own first draft got wrong in Node:** `routes[first]`
+  tested for undefined, and `name in services`, find `toString` and
+  `constructor`, which every object inherits; Node's server died of the
+  first. The example tests `Object.hasOwn`, and the requests ask for
+  both names.
+- **Tests** (`status_board_e2e_test.go`): `TestStatusBoardServes` holds
+  37 replies to what Node 24.18 answered running the same sources
+  (`testdata/board-replies.json`, recorded by `TestRecordBoardReplies`),
+  each with Node's count of upstream calls;
+  `TestStatusBoardUnderRace` sends them from 8 clients at once to
+  race-detector builds of both programs: every reply Node's, no race. A
+  reply changed in the recording turns the first red.
+- **A name that may hold a function is called** (the limit step 7 met).
+  `const h = table[k]` of a dictionary of functions is held as the maybe
+  any other dictionary's read is (`heldMissing` no longer leaves
+  functions out), and a call whose callee is a name stored as a maybe is
+  a call of a value (`valueCall`), which reads the maybe and throws
+  Node's TypeError, `h is not a function`, where it is empty. That
+  lowers `if (h) h(x)`, `h ? h(x) : d`, `h?.(x)`, `h!(x)`, an optional
+  callback parameter and an optional property read out, each refused
+  until now, and takes one row out of the accepted differences. The race
+  rule needed nothing: a handler using such a name from outside it was
+  already refused, by the name. `testdata/function/named.ts` runs
+  against Node's output; two refusal rows became that program; two
+  mutations (each change undone) turn it red.
+
+wx-next is re-measured at S2's end (done-check 14;
+`~/Desktop/cakebear/agents/s2-remeasure/REPORT.md`, agent s2-remeasure,
+with the compiler at step 7's end, `09474d7609`).
+- **Both ends on one snapshot.** wx-next's checkout moved during the
+  first run, so S1's binary and S2's were both run on the new one: the
+  S1 baseline is 4,650 clean `.ts` here, where S1's report had 4,638.
+  73 of 74 projects load, 11,631 files; S2 run twice gave the same
+  58,972 refusal sites.
+- **Clean `.ts` that lower: 346 to 466 of 4,650** (7.4% to 10.0%), none
+  lost; with runtime code, 196 to 314 of 4,302. Refusal sites fell from
+  67,873 to 58,972. 469 of the 470 lowered files `go build`.
+- **Server-side: 23 to 40 of 1,823** (1.3% to 2.2%); without Payload's
+  CMS modules, 16 to 29 of 945 (1.7% to 3.1%). What blocked the 17 at
+  S1: tuples 5, Record 4, mixed unions 4, spread 3, unions of objects 1.
+- **Against the plan's projection** (+18 server files at B+, +21 with
+  shape spread): +17 measured, the near match hiding two parts. 13 of
+  the 21 projected lower and 8 are still refused, by forms inside S2's
+  categories that S2 refuses by name (a readonly value into a mutable
+  slot 2, named properties beside an index signature 2, a cast between
+  differing types 2) or by forms the projection couldn't see behind a
+  first refusal (`Math`, `**`, `{}`); 4 more came from mixed unions,
+  which step 6b added after the projection. Over all clean `.ts`: +166
+  projected, 100 of them lower, 20 gained unprojected.
+- **Where the sites went:** mixed unions 4,143 to 1,481, Record 5,151 to
+  2,794, intersections 2,382 to 111, tuples 1,598 to 36, unions of
+  objects 837 to 28, methods in object types 724 to 130, `switch` 142 to
+  0. `any`, `unknown`, generics, `Map`, `Set` and `Date` rose, as
+  lowering now gets further into a declaration before it stops.
+- **What blocks server files next** (1,761 refused): package types touch
+  68%, and are alone in 26. The form alone in the most is still S2's:
+  **an object type with named properties beside its index signature**,
+  alone in 66 (11 without Payload). Each milestone taken whole, alone
+  next, frees: S2's remaining forms +66 (+11 without Payload), S3 +29
+  (+25, RegExp leading with 13), S4 +48 (+19), S5 +9 (+6). All four in
+  order reach 263 of 1,823 (14.4%). "Once packages are bound" stays a
+  projection.
+- **Three bugs it found, fixed here,** each from the agent's reduced
+  program:
+  - *A panic, new at S2:* a property read of a value a type predicate
+    narrowed to an intersection the value isn't held as (`a is A & {
+    kind: "u" }` of an `A | null`) reached `fieldGet` with no shape:
+    all 39 panics in the run, through one module. It is refused by
+    name now, as S1 refused it (`lower/object.go`).
+  - *Invalid IR, a regression:* `{ … } satisfies Record<string, S>` in
+    no typed slot was lowered against the dictionary, while the const
+    is declared as the literal's own shape. S1 built it.
+  - *Invalid IR, S1's too:* the same with a type holding an optional
+    property; the one lowered file that didn't build.
+  - A literal `satisfies` checks, in no typed slot of its own, now
+    keeps its own type, as TypeScript declares it (`satisfied`, in
+    `lower/adapt.go`). `testdata/intersection/satisfies.ts` runs both
+    forms, nested, in arrays and tuples, in a typed slot and through a
+    function, against Node's output; a refusal row holds the
+    predicate's. Each fix switched off turns its test red (the
+    predicate's by the panic itself). The guard's other half, a field
+    at a different index in the held shape, has no program that
+    reaches it.
+- Not done: S1's builds were not re-run on the new snapshot, and the
+  plan's survey of forms in source was not repeated.
+
+The Hono binding spike is reported (D17, done-check 13; informational:
+`~/Desktop/cakebear/spikes/s4-hono/REPORT.md`, hono 5.0.3 and
+@hono/node-server 2.1.12 under Node 24.18, eight probe servers with
+Node's replies recorded, 24 feature probes).
+- **S4 needs nothing from S5 for a first binding.** Lowering reads the
+  checker's instantiated types, so Hono's generics, its interfaces of 23
+  overloads and its conditional and template-literal types cost nothing:
+  `c.req.param("id")` is a `string` and `c.req.param()` an ordinary shape
+  by the time lowering looks (29 exact-type assertions against the real
+  declarations; a recursive conditional alias of the program's own builds
+  and prints as Node). S5 is only a user's own generic function or class.
+- **What a binding is:** the package's own declarations, unchanged, for
+  checking, as @types/node's are; a table from a declared member (package,
+  file, container, name) to an operation, gated on the package's version,
+  since Hono 4 and 5 keep their declarations at different paths; and a
+  runtime in Go on the existing server. 44 members across 5 host types.
+- **What S2 left missing for a bound handler:** a union with `void`
+  (`MiddlewareHandler` is `Promise<Response | void>`), a slot of `Response
+  | Promise<Response>`, `Response` and `Request` as values a program
+  makes, `x++` as a value, and `Date.now()` (S3).
+- **The race rule refuses the todo list every Hono tutorial starts with,**
+  module state changed by a handler. That is the rule working, and the
+  first thing a Hono user will meet.
+- **Hono's measured behaviour, for the runtime:** registration order beats
+  specificity; invalid JSON in `c.req.json()` is a 500; a wrong method is
+  a 404; a sub-app's `onError` takes its own `HTTPException`; and the
+  wire form of headers (case, order, one Content-Type's spacing) depends
+  on which internal path answered, so byte-for-byte headers are not a
+  sensible target: a decision for S4's plan.
+- **Projected, not spiked in Go:** 1,750 to 2,150 lines of runtime and 850
+  to 1,100 of lowering, in four stages (a route and a reply; bodies and
+  errors; middleware; composition), the first two being the S1 reference
+  server on Hono.
+- **A bug its probe found, fixed here:** a local named inside a function
+  its own value holds, `const app: App = { get() { return app } }`,
+  failed in `go build` (`undefined: app`): Go's scope for `var x = …`
+  starts after the initialiser. A declaration whose value holds a
+  function literal is now declared, then assigned, as a function's own
+  always was (`backend/emit_decl.go`); `named.ts` holds it to Node.
 
 ## S1, talking to services (2026-11-11 to 2026-12-11)
 

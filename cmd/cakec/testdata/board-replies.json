@@ -1,0 +1,224 @@
+{
+  "DELETE /": {
+    "status": 405,
+    "type": "application/json",
+    "body": "{\"error\":\"DELETE is not allowed\"}\n",
+    "upstream": 0
+  },
+  "GET /": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"service\":\"cakebear status board\",\"routes\":{\"/\":\"the routes\",\"/board\":\"every service's status; ?only=a,b names some, ?owner=team a team's\",\"/service\":\"one service's status: /service/:name\",\"/owners\":\"the services each team owns\"}}\n",
+    "upstream": 0
+  },
+  "GET //board": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"service\":\"cakebear status board\",\"routes\":{\"/\":\"the routes\",\"/board\":\"every service's status; ?only=a,b names some, ?owner=team a team's\",\"/service\":\"one service's status: /service/:name\",\"/owners\":\"the services each team owns\"}}\n",
+    "upstream": 0
+  },
+  "GET /board": {
+    "status": 503,
+    "type": "application/json",
+    "body": "{\"overall\":\"down\",\"summary\":\"2 up, 1 degraded, 3 unknown, 1 down\",\"counts\":{\"up\":2,\"degraded\":1,\"unknown\":3,\"down\":1},\"slowest\":[\"billing\",480.5],\"services\":[{\"state\":\"up\",\"latencyMs\":12,\"version\":\"2.4.1\",\"name\":\"auth\"},{\"state\":\"degraded\",\"latencyMs\":480.5,\"reason\":\"replica lag\",\"name\":\"billing\"},{\"name\":\"ledger\",\"state\":\"unknown\",\"detail\":\"no answer in time\"},{\"state\":\"down\",\"since\":\"2026-12-01T08:00:00Z\",\"error\":\"index rebuild \\\"v7\\\"\",\"name\":\"search\"},{\"name\":\"mail\",\"state\":\"unknown\",\"detail\":\"mail answered 500\"},{\"name\":\"feed\",\"state\":\"unknown\",\"detail\":\"Unexpected token '\u003c', \\\"\u003chtml\u003ebad \\\"... is not valid JSON\"},{\"state\":\"up\",\"latencyMs\":3,\"version\":\"0.9.0-β\",\"name\":\"export\"}],\"notes\":[\"auth is up (2.4.1, 12 ms)\",\"billing is degraded: replica lag\",\"ledger is unknown: no answer in time\",\"search is down since 2026-12-01T08:00:00Z: index rebuild \\\"v7\\\"\",\"mail is unknown: mail answered 500\",\"feed is unknown: Unexpected token '\u003c', \\\"\u003chtml\u003ebad \\\"... is not valid JSON\",\"export is up (0.9.0-β, 3 ms)\"]}\n",
+    "upstream": 7
+  },
+  "GET /board/extra?only=export": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"overall\":\"up\",\"summary\":\"1 up\",\"counts\":{\"up\":1},\"slowest\":[\"export\",3],\"services\":[{\"state\":\"up\",\"latencyMs\":3,\"version\":\"0.9.0-β\",\"name\":\"export\"}],\"notes\":[\"export is up (0.9.0-β, 3 ms)\"]}\n",
+    "upstream": 1
+  },
+  "GET /board?only=": {
+    "status": 400,
+    "type": "application/json",
+    "body": "{\"error\":\"no services to show\"}\n",
+    "upstream": 0
+  },
+  "GET /board?only=,auth,,billing,auth": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"overall\":\"degraded\",\"summary\":\"2 up, 1 degraded\",\"counts\":{\"up\":2,\"degraded\":1},\"slowest\":[\"billing\",480.5],\"services\":[{\"state\":\"up\",\"latencyMs\":12,\"version\":\"2.4.1\",\"name\":\"auth\"},{\"state\":\"degraded\",\"latencyMs\":480.5,\"reason\":\"replica lag\",\"name\":\"billing\"},{\"state\":\"up\",\"latencyMs\":12,\"version\":\"2.4.1\",\"name\":\"auth\"}],\"notes\":[\"auth is up (2.4.1, 12 ms)\",\"billing is degraded: replica lag\",\"auth is up (2.4.1, 12 ms)\"]}\n",
+    "upstream": 3
+  },
+  "GET /board?only=auth,billing": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"overall\":\"degraded\",\"summary\":\"1 up, 1 degraded\",\"counts\":{\"up\":1,\"degraded\":1},\"slowest\":[\"billing\",480.5],\"services\":[{\"state\":\"up\",\"latencyMs\":12,\"version\":\"2.4.1\",\"name\":\"auth\"},{\"state\":\"degraded\",\"latencyMs\":480.5,\"reason\":\"replica lag\",\"name\":\"billing\"}],\"notes\":[\"auth is up (2.4.1, 12 ms)\",\"billing is degraded: replica lag\"]}\n",
+    "upstream": 2
+  },
+  "GET /board?only=auth,export": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"overall\":\"up\",\"summary\":\"2 up\",\"counts\":{\"up\":2},\"slowest\":[\"auth\",12],\"services\":[{\"state\":\"up\",\"latencyMs\":12,\"version\":\"2.4.1\",\"name\":\"auth\"},{\"state\":\"up\",\"latencyMs\":3,\"version\":\"0.9.0-β\",\"name\":\"export\"}],\"notes\":[\"auth is up (2.4.1, 12 ms)\",\"export is up (0.9.0-β, 3 ms)\"]}\n",
+    "upstream": 2
+  },
+  "GET /board?only=auth,nope": {
+    "status": 400,
+    "type": "application/json",
+    "body": "{\"error\":\"no service nope\"}\n",
+    "upstream": 0
+  },
+  "GET /board?only=auth,search\u0026owner=identity": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"overall\":\"up\",\"summary\":\"1 up\",\"counts\":{\"up\":1},\"slowest\":[\"auth\",12],\"services\":[{\"state\":\"up\",\"latencyMs\":12,\"version\":\"2.4.1\",\"name\":\"auth\"}],\"notes\":[\"auth is up (2.4.1, 12 ms)\"]}\n",
+    "upstream": 1
+  },
+  "GET /board?only=ledger": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"overall\":\"unknown\",\"summary\":\"1 unknown\",\"counts\":{\"unknown\":1},\"services\":[{\"name\":\"ledger\",\"state\":\"unknown\",\"detail\":\"no answer in time\"}],\"notes\":[\"ledger is unknown: no answer in time\"]}\n",
+    "upstream": 1
+  },
+  "GET /board?only=mail,feed": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"overall\":\"up\",\"summary\":\"2 unknown\",\"counts\":{\"unknown\":2},\"services\":[{\"name\":\"mail\",\"state\":\"unknown\",\"detail\":\"mail answered 500\"},{\"name\":\"feed\",\"state\":\"unknown\",\"detail\":\"Unexpected token '\u003c', \\\"\u003chtml\u003ebad \\\"... is not valid JSON\"}],\"notes\":[\"mail is unknown: mail answered 500\",\"feed is unknown: Unexpected token '\u003c', \\\"\u003chtml\u003ebad \\\"... is not valid JSON\"]}\n",
+    "upstream": 2
+  },
+  "GET /board?only=search": {
+    "status": 503,
+    "type": "application/json",
+    "body": "{\"overall\":\"down\",\"summary\":\"1 down\",\"counts\":{\"down\":1},\"services\":[{\"state\":\"down\",\"since\":\"2026-12-01T08:00:00Z\",\"error\":\"index rebuild \\\"v7\\\"\",\"name\":\"search\"}],\"notes\":[\"search is down since 2026-12-01T08:00:00Z: index rebuild \\\"v7\\\"\"]}\n",
+    "upstream": 1
+  },
+  "GET /board?only=toString": {
+    "status": 400,
+    "type": "application/json",
+    "body": "{\"error\":\"no service toString\"}\n",
+    "upstream": 0
+  },
+  "GET /board?owner=discovery": {
+    "status": 503,
+    "type": "application/json",
+    "body": "{\"overall\":\"down\",\"summary\":\"1 down, 1 unknown\",\"counts\":{\"down\":1,\"unknown\":1},\"services\":[{\"state\":\"down\",\"since\":\"2026-12-01T08:00:00Z\",\"error\":\"index rebuild \\\"v7\\\"\",\"name\":\"search\"},{\"name\":\"feed\",\"state\":\"unknown\",\"detail\":\"Unexpected token '\u003c', \\\"\u003chtml\u003ebad \\\"... is not valid JSON\"}],\"notes\":[\"search is down since 2026-12-01T08:00:00Z: index rebuild \\\"v7\\\"\",\"feed is unknown: Unexpected token '\u003c', \\\"\u003chtml\u003ebad \\\"... is not valid JSON\"]}\n",
+    "upstream": 2
+  },
+  "GET /board?owner=growth": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"overall\":\"up\",\"summary\":\"1 unknown, 1 up\",\"counts\":{\"unknown\":1,\"up\":1},\"slowest\":[\"export\",3],\"services\":[{\"name\":\"mail\",\"state\":\"unknown\",\"detail\":\"mail answered 500\"},{\"state\":\"up\",\"latencyMs\":3,\"version\":\"0.9.0-β\",\"name\":\"export\"}],\"notes\":[\"mail is unknown: mail answered 500\",\"export is up (0.9.0-β, 3 ms)\"]}\n",
+    "upstream": 2
+  },
+  "GET /board?owner=nobody": {
+    "status": 400,
+    "type": "application/json",
+    "body": "{\"error\":\"no services to show\"}\n",
+    "upstream": 0
+  },
+  "GET /board?owner=payments": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"overall\":\"unknown\",\"summary\":\"1 degraded, 1 unknown\",\"counts\":{\"degraded\":1,\"unknown\":1},\"slowest\":[\"billing\",480.5],\"services\":[{\"state\":\"degraded\",\"latencyMs\":480.5,\"reason\":\"replica lag\",\"name\":\"billing\"},{\"name\":\"ledger\",\"state\":\"unknown\",\"detail\":\"no answer in time\"}],\"notes\":[\"billing is degraded: replica lag\",\"ledger is unknown: no answer in time\"]}\n",
+    "upstream": 2
+  },
+  "GET /nope": {
+    "status": 404,
+    "type": "application/json",
+    "body": "{\"error\":\"no route /nope\"}\n",
+    "upstream": 0
+  },
+  "GET /owners": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"owners\":{\"identity\":[\"auth\"],\"payments\":[\"billing\",\"ledger\"],\"discovery\":[\"search\",\"feed\"],\"growth\":[\"mail\",\"export\"]},\"teams\":[[\"identity\",1],[\"payments\",2],[\"discovery\",2],[\"growth\",2]]}\n",
+    "upstream": 0
+  },
+  "GET /owners/x": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"owners\":{\"identity\":[\"auth\"],\"payments\":[\"billing\",\"ledger\"],\"discovery\":[\"search\",\"feed\"],\"growth\":[\"mail\",\"export\"]},\"teams\":[[\"identity\",1],[\"payments\",2],[\"discovery\",2],[\"growth\",2]]}\n",
+    "upstream": 0
+  },
+  "GET /service": {
+    "status": 404,
+    "type": "application/json",
+    "body": "{\"error\":\"no service \"}\n",
+    "upstream": 0
+  },
+  "GET /service/": {
+    "status": 404,
+    "type": "application/json",
+    "body": "{\"error\":\"no service \"}\n",
+    "upstream": 0
+  },
+  "GET /service/%E0": {
+    "status": 400,
+    "type": "application/json",
+    "body": "{\"error\":\"URI malformed\"}\n",
+    "upstream": 0
+  },
+  "GET /service/a/b": {
+    "status": 404,
+    "type": "application/json",
+    "body": "{\"error\":\"no service a/b\"}\n",
+    "upstream": 0
+  },
+  "GET /service/auth": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"overall\":\"up\",\"summary\":\"1 up\",\"counts\":{\"up\":1},\"slowest\":[\"auth\",12],\"services\":[{\"state\":\"up\",\"latencyMs\":12,\"version\":\"2.4.1\",\"name\":\"auth\"}],\"notes\":[\"auth is up (2.4.1, 12 ms)\"]}\n",
+    "upstream": 1
+  },
+  "GET /service/billing": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"overall\":\"degraded\",\"summary\":\"1 degraded\",\"counts\":{\"degraded\":1},\"slowest\":[\"billing\",480.5],\"services\":[{\"state\":\"degraded\",\"latencyMs\":480.5,\"reason\":\"replica lag\",\"name\":\"billing\"}],\"notes\":[\"billing is degraded: replica lag\"]}\n",
+    "upstream": 1
+  },
+  "GET /service/constructor": {
+    "status": 404,
+    "type": "application/json",
+    "body": "{\"error\":\"no service constructor\"}\n",
+    "upstream": 0
+  },
+  "GET /service/ex%70ort": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"overall\":\"up\",\"summary\":\"1 up\",\"counts\":{\"up\":1},\"slowest\":[\"export\",3],\"services\":[{\"state\":\"up\",\"latencyMs\":3,\"version\":\"0.9.0-β\",\"name\":\"export\"}],\"notes\":[\"export is up (0.9.0-β, 3 ms)\"]}\n",
+    "upstream": 1
+  },
+  "GET /service/feed": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"overall\":\"up\",\"summary\":\"1 unknown\",\"counts\":{\"unknown\":1},\"services\":[{\"name\":\"feed\",\"state\":\"unknown\",\"detail\":\"Unexpected token '\u003c', \\\"\u003chtml\u003ebad \\\"... is not valid JSON\"}],\"notes\":[\"feed is unknown: Unexpected token '\u003c', \\\"\u003chtml\u003ebad \\\"... is not valid JSON\"]}\n",
+    "upstream": 1
+  },
+  "GET /service/ledger": {
+    "status": 200,
+    "type": "application/json",
+    "body": "{\"overall\":\"unknown\",\"summary\":\"1 unknown\",\"counts\":{\"unknown\":1},\"services\":[{\"name\":\"ledger\",\"state\":\"unknown\",\"detail\":\"no answer in time\"}],\"notes\":[\"ledger is unknown: no answer in time\"]}\n",
+    "upstream": 1
+  },
+  "GET /service/nope": {
+    "status": 404,
+    "type": "application/json",
+    "body": "{\"error\":\"no service nope\"}\n",
+    "upstream": 0
+  },
+  "GET /service/search": {
+    "status": 503,
+    "type": "application/json",
+    "body": "{\"overall\":\"down\",\"summary\":\"1 down\",\"counts\":{\"down\":1},\"services\":[{\"state\":\"down\",\"since\":\"2026-12-01T08:00:00Z\",\"error\":\"index rebuild \\\"v7\\\"\",\"name\":\"search\"}],\"notes\":[\"search is down since 2026-12-01T08:00:00Z: index rebuild \\\"v7\\\"\"]}\n",
+    "upstream": 1
+  },
+  "GET /toString": {
+    "status": 404,
+    "type": "application/json",
+    "body": "{\"error\":\"no route /toString\"}\n",
+    "upstream": 0
+  },
+  "GET /x/y?z=1": {
+    "status": 404,
+    "type": "application/json",
+    "body": "{\"error\":\"no route /x/y\"}\n",
+    "upstream": 0
+  },
+  "POST /board": {
+    "status": 405,
+    "type": "application/json",
+    "body": "{\"error\":\"POST is not allowed\"}\n",
+    "upstream": 0
+  }
+}

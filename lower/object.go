@@ -349,7 +349,13 @@ func (l *lowerer) fieldGet(n *ast.Node) (ir.Expr, bool) {
 	if recv == nil {
 		return nil, true
 	}
+	// The receiver as it is held, which a type predicate can narrow to a
+	// type it isn't held as: `a is A & { kind: "u" }` of an `A | null`.
 	shape := recv.ExprType().Shape
+	if recv.ExprType().Kind != ir.KindObject || shape.Index(access.Name().Text()) != i {
+		l.failf(n, "a property of a value narrowed to %s, which it is held as %s, is not supported yet: narrow it to the type it has", l.typeOf(access.Expression), recv.ExprType())
+		return nil, true
+	}
 	get := &ir.FieldGet{Object: recv, Field: i, Typ: shape.Fields[i].Type, Span: l.caretAt(l.span(n), access.Name())}
 	return narrowed(get, l.typeOf(n), l.span(n)), true
 }

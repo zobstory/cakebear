@@ -139,6 +139,7 @@ bin/cakec build -o hello examples/http-hello/main.ts && ./hello   # a node:http 
 bin/cakec build -p examples/http-project && examples/http-project/bin/server   # in three modules
 bin/cakec build -p examples/workspace && examples/workspace/bin/server   # an app and a linked package
 bin/cakec build -p examples/fanout-server && examples/fanout-server/bin/server   # calls an upstream (its stub: upstream/)
+bin/cakec build -p examples/status-board && examples/status-board/bin/server   # S2's object types (its stub: upstream/)
 bin/cakec build --checkers 8 --files-from list.txt   # large corpora
 scripts/bench-checkers.sh <dir> <limit> 1 2 4 8      # scaling baseline
 
@@ -284,13 +285,17 @@ bodyless overloads) is not legal in a `.ts` file, which is why workload B is
 491 files rather than 3000. The table also predates the rebase onto
 `microsoft/TypeScript`, so re-measure before comparing against it.
 
-## Current phase: **S2**, object types (steps 1 to 7 done; 8 left)
+## Current phase: **S3**, the standard library (not planned yet)
 
-P0–P5, M1–M7 and S1 are done. cakebear is a **back-end server compiler**
+P0–P5, M1–M7, S1 and S2 are done. cakebear is a **back-end server compiler**
 (zob, 2026-11-10): the roadmap after M7 is ordered by what a TypeScript
-server needs, not by how much of wx-next compiles. **S2, object types
-broadly, is the phase.** Its plan, decided 2026-12-13 by zob at scope B+,
-is `~/Desktop/cakebear/s2-object-types-plan.md`, sized by a re-measurement
+server needs, not by how much of wx-next compiles. **S3 is next, and has
+no plan yet:** it starts with one, as S1 and S2 did, sized by S2's
+re-measurement (below).
+
+**S2, object types broadly, was done 2026-12-14.** Its plan, decided
+2026-12-13 by zob at scope B+, is
+`~/Desktop/cakebear/s2-object-types-plan.md`, sized by a re-measurement
 of wx-next's server-side code at S1's end (`agents/s1-remeasure/`, and at
 form grain `spikes/s2-measure/`), Node's semantics measured case by case
 (`spikes/s2-node/`, R1–R46) and a spike of the runtime (`spikes/s2-go/`):
@@ -314,9 +319,10 @@ form grain `spikes/s2-measure/`), Node's semantics measured case by case
   primitives together, and a primitive with an own object, an array or a
   dictionary. Out: a union holding itself in an array (JSON's own type),
   and a function or a host value among the members.
-- S2 alone lowers few more of wx-next's server files, as S1 did: at B+,
-  +18 of 1,818 alone and +36 once packages are bound. So the scope was
-  chosen by what a server written for cakebear needs to model its data.
+- S2 alone lowers few more of wx-next's server files, as S1 did: +18 of
+  1,818 projected at B+, and +17 of 1,823 measured at its end (23 to 40;
+  all clean `.ts`, 346 to 466 of 4,650). So the scope was chosen by what
+  a server written for cakebear needs to model its data.
 
 What each step lowers and refuses, its tests and its measurements are in
 [`docs/milestones.md`](docs/milestones.md), "S2":
@@ -359,12 +365,27 @@ What each step lowers and refuses, its tests and its measurements are in
   refused where an `unknown` could cast it back mutable; and a mixed
   union's members paired (`lower/frozenflow.go`, `lower/racetable.go`).
 
-**Next: step 8,** the reference server, the re-measurement and docs.
+- 8: the reference server, `examples/status-board`, served as Node serves
+  it and from a race build; a name that may hold a function, called;
+  wx-next re-measured, and the three bugs that found, fixed; and the Hono
+  binding spike, reported.
 
-Open beside the steps:
-- **The Hono binding spike** is due before step 8 (S4, below).
-- The reference server's CPU per request against Node (S1's done-check 12)
-  is not measured: it is the performance track's, with
+What S2's end leaves for the plans after it:
+- **S3's order, from the re-measurement**
+  (`~/Desktop/cakebear/agents/s2-remeasure/REPORT.md`): without Payload,
+  S3 frees the most server files of any milestone next (+25, RegExp
+  leading); with it, one S2 form does, **an object type with named
+  properties beside its index signature** (alone in 66 server files),
+  which S2 refuses by name. Whether S3's plan takes it is that plan's
+  question.
+- **The Hono binding spike** (`~/Desktop/cakebear/spikes/s4-hono/REPORT.md`)
+  found that a first binding needs nothing from S5: lowering reads the
+  checker's instantiated types. S4's plan decides what it left open:
+  headers byte for byte, which Hono's own paths don't keep, and a checked
+  cast on `c.req.json<T>()`. A bound handler also needs a union with
+  `void`, `Response` and `Request` as values, and `Date.now()`.
+- The reference servers' CPU per request against Node (S1's done-check 12)
+  is not measured: they are the performance track's, with
   `~/Desktop/cakebear/spikes/s1-cpu/` and its HTTP/1.1 client, `h1load`,
   never `ab -k`, which speaks HTTP/1.0.
 
@@ -497,7 +518,12 @@ services: fetch, Response and Headers as Node 24.18's, `JSON.parse`, JSON
 read as an unknown or cast into a type, checked, `Promise.all`, `race`,
 `resolve` and `reject`, `URL` and `URLSearchParams` on the URL Standard's
 parser, `AbortSignal.timeout`, `process.env`, programs with @types/node, and
-a server fanning out to an upstream served as Node serves it.
+a server fanning out to an upstream served as Node serves it. **S2** object
+types: dictionaries in V8's key order with `Object`'s listing statics,
+tuples, `as const` and array destructuring, unions of objects and `switch`,
+`Promise.allSettled`, intersections and brands, functions held in
+properties and tables, object spread, mixed unions, JSON cast into each,
+the race rule over all of it, and a status board served as Node serves it.
 
 The repository is on GitHub, with Actions enabled since 2026-10-27. The only
 workflows in the tree are cakebear's own: `cakebear-ci.yml` checks our code

@@ -34,10 +34,16 @@ import (
 //     what they hold, and functions riding along;
 //   - spreaddict: dictionaries and objects spread into a dictionary;
 //   - spreadfrom: a spread of a choice, a default, and a narrowed or
-//     asserted maybe.
+//     asserted maybe;
+//   - named (step 8): a function a name may hold, or nothing, called by
+//     that name once tested or asserted: a dictionary's read kept in a
+//     const (`const h = table[k]; if (h) …`), an optional parameter, an
+//     optional property read out, a call's result, a let; and a local
+//     named inside a function its own value holds, which failed in go
+//     build until step 8 (the Hono spike's probe found it).
 func TestFunctionsAndSpreadsMatchNode(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{"calls", "methods", "spread", "spreaddict", "spreadfrom"} {
+	for _, name := range []string{"calls", "methods", "spread", "spreaddict", "spreadfrom", "named"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			read := func(file string) string {

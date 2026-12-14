@@ -2,6 +2,7 @@ package backend
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/zobstory/cakebear/ir"
 )
@@ -21,16 +22,21 @@ func (e *emitter) varDecl(s *ir.VarDecl, pad string) {
 	switch {
 	case s.Init == nil:
 		fmt.Fprintf(&e.buf, "%svar %s %s\n", pad, mangle(s.Name), e.typ(s.Type, s.Span))
-	case s.Type.Kind == ir.KindFunc:
-		// Declared before it is assigned, so a function literal can call
-		// itself. Go's scope for `var f = …` starts after the initialiser;
-		// JavaScript's starts at the declaration.
-		fmt.Fprintf(&e.buf, "%svar %s %s\n", pad, mangle(s.Name), e.typ(s.Type, s.Span))
-		fmt.Fprintf(&e.buf, "%s%s = %s\n", pad, mangle(s.Name), e.full(s.Init))
 	default:
+		init := e.full(s.Init)
+		if s.Type.Kind == ir.KindFunc || strings.Contains(init, "func(") {
+			// Declared before it is assigned, so a function literal can
+			// call itself, and one an object, an array or a dictionary
+			// holds can name the value holding it (`const app = { get()
+			// { return app } }`). Go's scope for `var f = …` starts after
+			// the initialiser; JavaScript's starts at the declaration.
+			fmt.Fprintf(&e.buf, "%svar %s %s\n", pad, mangle(s.Name), e.typ(s.Type, s.Span))
+			fmt.Fprintf(&e.buf, "%s%s = %s\n", pad, mangle(s.Name), init)
+			break
+		}
 		// An explicit type rather than := because TypeScript's annotation
 		// is the authority here, and := would let Go's inference disagree.
-		fmt.Fprintf(&e.buf, "%svar %s %s = %s\n", pad, mangle(s.Name), e.typ(s.Type, s.Span), e.full(s.Init))
+		fmt.Fprintf(&e.buf, "%svar %s %s = %s\n", pad, mangle(s.Name), e.typ(s.Type, s.Span), init)
 	}
 	// Go rejects unused locals; TypeScript does not. Referencing the
 	// variable keeps a legal TypeScript program from failing to build.

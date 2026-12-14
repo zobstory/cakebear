@@ -393,8 +393,7 @@ func (l *lowerer) call(n *ast.Node) ir.Expr {
 	}
 
 	if _, maybe := l.storedMaybe(c.Expression); maybe {
-		l.failf(n, "calling a function that may be null or undefined is not supported yet")
-		return nil
+		return l.valueCall(n, c) // a name holding a function or nothing: called as a value is
 	}
 	if out, ok := l.adoptCall(n, c); ok { // promise.go
 		return out
