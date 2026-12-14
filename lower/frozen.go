@@ -109,7 +109,11 @@ func (l *lowerer) deepReadonly(t *checker.Type, seen map[*checker.Type]bool) str
 		}
 		return ""
 	case ir.KindFunc:
-		return "it holds a function, whose captures can change"
+		// What a function captures can change, so a frozen const holds
+		// only functions the race rule sees into: fresh holds each to
+		// that (freshFunc), and the rule summarises the const as it does
+		// a function (racetable.go).
+		return ""
 	case ir.KindPromise:
 		return "it holds a promise"
 	case ir.KindHost:
@@ -161,8 +165,13 @@ func (l *lowerer) fresh(n *ast.Node) string {
 	if t.Kind == ir.KindMaybe && t.Elem != nil {
 		t = *t.Elem // a maybe object is an object, held elsewhere or not
 	}
-	switch t.Kind {
-	case ir.KindObject, ir.KindArray, ir.KindDict, ir.KindUnion:
+	switch {
+	case t.Kind == ir.KindObject, t.Kind == ir.KindArray, t.Kind == ir.KindDict, t.Kind == ir.KindUnion:
+	case t.Mixed != nil && len(t.Mixed.Objects()) > 0: // a mixed union that may be one
+	case t.Kind == ir.KindFunc:
+		if n.Kind != ast.KindAsExpression && n.Kind != ast.KindSatisfiesExpression {
+			return l.freshFunc(n) // frozenflow.go
+		}
 	default:
 		return ""
 	}
@@ -176,7 +185,12 @@ func (l *lowerer) fresh(n *ast.Node) string {
 			case ast.KindPropertyAssignment:
 				why = l.fresh(p.AsPropertyAssignment().Initializer)
 			case ast.KindShorthandPropertyAssignment:
-				why = l.freshName(p.Name(), l.checker.GetShorthandAssignmentValueSymbol(p))
+				if l.typeOf(p.Name()).Kind == ir.KindFunc {
+					why = l.freshFuncNamed(p.Name(), l.checker.GetShorthandAssignmentValueSymbol(p))
+				} else {
+					why = l.freshName(p.Name(), l.checker.GetShorthandAssignmentValueSymbol(p))
+				}
+			case ast.KindMethodDeclaration: // a function written here
 			default:
 				why = "it holds a " + describeKind(p.Kind)
 			}
@@ -228,6 +242,12 @@ func (l *lowerer) readonlyFlow(src, dst *checker.Type, seen map[[2]*checker.Type
 	seen[[2]*checker.Type{src, dst}] = true
 	c := l.checker
 	if why, ok := l.unionFlow(src, dst, seen); ok { // union.go
+		return why
+	}
+	if dst.Flags()&checker.TypeFlagsUnknown != 0 { // frozenflow.go
+		return l.unknownFlow(src)
+	}
+	if why, ok := l.mixedFlow(src, dst, seen); ok { // frozenflow.go
 		return why
 	}
 	kind := l.typeFromType(dst).Kind
@@ -295,12 +315,15 @@ func (l *lowerer) readonlyFlow(src, dst *checker.Type, seen map[[2]*checker.Type
 // exception: the checker's contextual type there is one it makes up from the
 // pattern, `{ a: any }`, which no shape matches, so readonlyFlow finds nothing.
 func (l *lowerer) readonlyOK(n *ast.Node, v ir.Expr) bool {
-	if !holdsObject(v.ExprType(), nil) || n.Kind == ast.KindArrowFunction || n.Kind == ast.KindFunctionExpression {
+	if !aliasable(v.ExprType()) || n.Kind == ast.KindArrowFunction || n.Kind == ast.KindFunctionExpression {
 		return true
 	}
 	dst := l.contextualType(n)
 	if dst == nil {
 		return true
+	}
+	if dst.Flags()&checker.TypeFlagsUnknown != 0 {
+		return !l.readonlyAsUnknown(n, v) // frozenflow.go
 	}
 	src := l.checker.GetTypeAtLocation(n)
 	if why := l.readonlyFlow(src, dst, nil); why != "" {

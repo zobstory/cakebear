@@ -182,8 +182,6 @@ func TestFunctionValueRefusals(t *testing.T) {
 		{"JSON cast to a function's holder", "type T = { f: () => number };\nconst t = JSON.parse(\"{}\") as T;\n", "JSON.parse returns any"},
 		{"a generator method", "const o = { *g() { yield 1; } };\n", "not supported yet"},
 		{"an accessor", "const o = { get x(): number { return 1; } };\n", "accessor `x` is not supported yet"},
-		{"a shared table in a handler", raceImport + "const routes: Readonly<Record<string, () => string>> = { a: () => \"a\" };\ncreateServer((req, res) => {\n  res.end(routes.a());\n});\n",
-			"it holds a function, whose captures can change"},
 	} {
 		_, errs := lowerProgram(t, tt.src)
 		if msgs := joinMsgs(errs); !strings.Contains(msgs, tt.want) {

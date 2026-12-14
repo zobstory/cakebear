@@ -284,7 +284,7 @@ bodyless overloads) is not legal in a `.ts` file, which is why workload B is
 491 files rather than 3000. The table also predates the rebase onto
 `microsoft/TypeScript`, so re-measure before comparing against it.
 
-## Current phase: **S2**, object types (steps 1 to 6b done; 7 and 8 left)
+## Current phase: **S2**, object types (steps 1 to 7 done; 8 left)
 
 P0–P5, M1–M7 and S1 are done. cakebear is a **back-end server compiler**
 (zob, 2026-11-10): the roadmap after M7 is ordered by what a TypeScript
@@ -354,11 +354,12 @@ What each step lowers and refuses, its tests and its measurements are in
   truthiness, a literal or a type guard; JSON cast into one by what the
   value is (`lower/mixed.go`, `backend/emit_mixed.go`, `runtime/mixed.go`).
 
-**Next: step 7,** the race rule over all of it, with the gaps steps 5, 6
-and 6b left it (a frozen const cast back from an `unknown`; a shared
-table of functions, which a handler can't use yet even when readonly; a
-mixed union that may hold an object, shared only when frozen whatever it
-holds). Then 8, the reference server, the re-measurement and docs.
+- 7: the race rule over all of it: a frozen table of functions a handler
+  calls through, held to what its functions touch; a readonly value
+  refused where an `unknown` could cast it back mutable; and a mixed
+  union's members paired (`lower/frozenflow.go`, `lower/racetable.go`).
+
+**Next: step 8,** the reference server, the re-measurement and docs.
 
 Open beside the steps:
 - **The Hono binding spike** is due before step 8 (S4, below).

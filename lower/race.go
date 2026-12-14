@@ -160,6 +160,8 @@ func (rc *raceChecker) collect(n *ast.Node) {
 			d.Name() != nil && d.Name().Kind == ast.KindIdentifier &&
 			(init.Kind == ast.KindArrowFunction || init.Kind == ast.KindFunctionExpression) {
 			rc.add(d.Name(), init)
+		} else {
+			rc.collectTable(n) // racetable.go
 		}
 	}
 	n.ForEachChild(func(c *ast.Node) bool { rc.collect(c); return false })
@@ -206,7 +208,7 @@ func (rc *raceChecker) scan(fn *ast.Node) (uses []sharedUse, refs []reference) {
 		n.ForEachChild(visit)
 		return false
 	}
-	if body := fn.Body(); body != nil {
+	if body := bodyOf(fn); body != nil {
 		visit(body)
 	}
 	return uses, refs

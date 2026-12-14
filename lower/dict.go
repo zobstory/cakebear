@@ -152,7 +152,7 @@ func (l *lowerer) dictValue(n *ast.Node, v ir.Expr, t ir.Type) ir.Expr {
 		return v
 	}
 	if elem.Kind == ir.KindUnknown {
-		return l.box(n, v) // errors.go
+		return l.boxInto(n, v, elem) // frozenflow.go
 	}
 	l.failf(n, "%s can't be a value of %s", aType(v.ExprType()), aType(t))
 	return nil

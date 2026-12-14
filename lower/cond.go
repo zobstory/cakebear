@@ -80,7 +80,7 @@ func (l *lowerer) conditional(n *ast.Node) ir.Expr {
 		then, els = into(then, t), into(els, t)
 		if t.Kind == ir.KindUnknown {
 			// Its own type, with no unknown's slot to box each branch.
-			if then, els = l.box(c.WhenTrue, then), l.box(c.WhenFalse, els); then == nil || els == nil {
+			if then, els = l.boxInto(c.WhenTrue, then, t), l.boxInto(c.WhenFalse, els, t); then == nil || els == nil {
 				return nil
 			}
 		}
@@ -140,7 +140,7 @@ func (l *lowerer) coalesce(n *ast.Node) ir.Expr {
 	if xt.Kind == ir.KindUnknown {
 		// Tested as it is (D5), and so is the whole: the checker's type for
 		// it, `{} | D`, is no type the subset holds.
-		if d = l.box(b.Right, d); d == nil {
+		if d = l.boxInto(b.Right, d, xt); d == nil {
 			return nil
 		}
 		return l.hold(x, func(held func() ir.Expr) ir.Expr {
@@ -252,7 +252,7 @@ func (l *lowerer) chainFrom(n, head *ast.Node, h ir.Expr, t ir.Type) ir.Expr {
 		}
 		test := &ir.IsEmpty{Value: held(), Undefined: true, Null: true, Span: l.span(head)}
 		if t.Kind == ir.KindUnknown {
-			if inner = l.box(n, inner); inner == nil {
+			if inner = l.boxInto(n, inner, t); inner == nil {
 				return nil
 			}
 			undefined := &ir.Box{Value: &ir.UndefinedLit{Span: l.span(n)}, Span: l.span(n)}
@@ -373,7 +373,7 @@ func (l *lowerer) coalesceAssign(stmt, expr *ast.Node) ([]ir.Stmt, bool) {
 	t := cur.ExprType()
 	switch {
 	case t.Kind == ir.KindUnknown:
-		if d = l.box(b.Right, d); d == nil {
+		if d = l.boxInto(b.Right, d, t); d == nil {
 			return nil, true
 		}
 	case t.Kind != ir.KindMaybe:
