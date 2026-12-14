@@ -36,6 +36,9 @@ func calleeSig(t ir.Type) *ir.Signature {
 // writes it (R23, R24): the backend's business, given the maybe and the
 // name (ir.CallValue).
 func (l *lowerer) valueCall(n *ast.Node, c *ast.CallExpression) ir.Expr {
+	if l.mixedMemberOf(c.Expression) { // mixed.go
+		return nil
+	}
 	if calleeSig(l.typeOf(c.Expression)) == nil {
 		l.failf(n, "only calls to a function by name, or to one a property or a dictionary holds, are supported yet")
 		return nil

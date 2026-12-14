@@ -27,7 +27,7 @@ func (e *emitter) truthy(x *ir.Truthy) string {
 	switch {
 	case t.Kind == ir.KindMaybe:
 		return e.maybeTruthy(x.Value, x.Span)
-	case t == ir.Unknown:
+	case t.Kind == ir.KindUnknown:
 		e.usesRuntime = true
 		return rtPkg + ".TruthyUnknown(" + e.expr(x.Value) + ")"
 	case alwaysTruthy(t):

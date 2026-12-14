@@ -346,8 +346,8 @@ func (l *lowerer) allDestructured(pattern, init *ast.Node, mutable, topLevel boo
 		var v ir.Expr = &ir.HostCall{Op: ir.HostPromiseValue, Recv: held[i], Typ: elem, Span: l.span(e)}
 		want := l.typeOf(be.Name())
 		switch {
-		case want.Equal(elem):
-		case elem == ir.Unknown && want != ir.Invalid && ir.Decodable(want) == "":
+		case want.Equal(elem) && (want.Mixed == nil || elem.Mixed != nil):
+		case elem.Kind == ir.KindUnknown && want != ir.Invalid && ir.Decodable(want) == "":
 			v = &ir.Decode{Value: v, Typ: want, Cast: l.checker.TypeToString(l.checker.GetTypeAtLocation(be.Name())), Span: l.span(e)}
 		case want.Kind == ir.KindMaybe && intoMaybe(v, want).ExprType().Equal(want):
 			v = intoMaybe(v, want)
@@ -376,7 +376,7 @@ func (l *lowerer) adopted(n *ast.Node, v ir.Expr) (ir.Expr, bool) {
 		return nil, true
 	}
 	var out ir.Expr = &ir.Await{Value: v, Typ: *t.Elem, Span: v.ExprSpan(), Adopt: true}
-	if slot := l.slotType(n); *t.Elem == ir.Unknown && slot != ir.Unknown && slot != ir.Invalid && ir.Decodable(slot) == "" {
+	if slot := l.slotType(n); *t.Elem == ir.Unknown && (slot.Kind != ir.KindUnknown || slot.Mixed != nil) && slot != ir.Invalid && ir.Decodable(slot) == "" {
 		out = &ir.Decode{Value: out, Typ: slot, Cast: l.checker.TypeToString(l.contextualType(n)), Span: v.ExprSpan()}
 	}
 	return out, true

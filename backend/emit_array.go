@@ -59,7 +59,7 @@ func (e *emitter) orUndefined(array ir.Expr, read string) string {
 	switch elem := array.ExprType().Elem; {
 	case elem != nil && elem.Kind == ir.KindMaybe:
 		wrap = "MaybeOrUndefined"
-	case elem != nil && *elem == ir.Unknown:
+	case elem != nil && elem.Kind == ir.KindUnknown:
 		wrap = "UnknownOrUndefined"
 	}
 	return rtPkg + "." + wrap + "(" + read + ")"

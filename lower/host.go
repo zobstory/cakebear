@@ -243,6 +243,9 @@ func (l *lowerer) property(n *ast.Node) ir.Expr {
 	if v, ok := l.unknownProperty(n); ok { // unknown_json.go
 		return v
 	}
+	if l.mixedMemberOf(n) { // mixed.go
+		return nil
+	}
 	access := n.AsPropertyAccessExpression()
 	m, found, augmented := l.hostMemberOf(l.checker.GetSymbolAtLocation(access.Name()))
 	if prop, ok := hostProps[m]; found && ok {

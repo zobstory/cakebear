@@ -103,7 +103,7 @@ func fillArgs(args []ir.Expr, params []ir.Type, span ir.Span) []ir.Expr {
 			args[i] = intoMaybe(args[i], pt)
 		} else if pt.Kind == ir.KindMaybe {
 			args = append(args, &ir.Empty{Typ: pt, Span: span})
-		} else if pt == ir.Unknown { // which holds undefined itself
+		} else if pt.Kind == ir.KindUnknown { // which holds undefined itself
 			args = append(args, &ir.Box{Value: &ir.UndefinedLit{Span: span}, Span: span})
 		}
 	}
@@ -116,7 +116,7 @@ func fillArgs(args []ir.Expr, params []ir.Type, span ir.Span) []ir.Expr {
 // left as it is. It reports false once it has refused one.
 func (l *lowerer) boxedArgs(nodes []*ast.Node, args []ir.Expr, params []ir.Type) bool {
 	for i, pt := range params {
-		if pt == ir.Unknown && i < len(nodes) && i < len(args) {
+		if pt.Kind == ir.KindUnknown && i < len(nodes) && i < len(args) {
 			if args[i] = l.box(nodes[i], args[i]); args[i] == nil { // errors.go
 				return false
 			}

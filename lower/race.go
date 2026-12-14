@@ -189,6 +189,9 @@ func (rc *raceChecker) scan(fn *ast.Node) (uses []sharedUse, refs []reference) {
 						promise: kind == ir.KindPromise, host: rc.l.hostOf(n, kind), aggregate: aggregateWord(kind), at: n,
 						maybeFunc: kind == ir.KindFunc && isConstDecl(decl), unknown: kind == ir.KindUnknown,
 					}
+					if t, ok := rc.l.storedUnknown(n); ok && t.Mixed != nil { // whatever this use narrowed it to
+						u.unknown, u.aggregate = false, "object or array"
+					}
 					if u.aggregate != "" {
 						u.notFrozen = rc.l.frozenWhy(decl)
 					}

@@ -1,0 +1,11 @@
+[ '#id-1', 'ann', 'lit' ]
+102 { title: 't1', author: 'id-1' } { title: 't3', author: { name: 'lit', posts: [ 'p9', [Object] ] } }
+[
+  '{"title":"t3","author":{"name":"lit","posts":["p9",{"title":"t1","author":"id-1"}]}}',
+  '{"title":"t1","author":"id-1"}'
+]
+[ 'changed' ] true true
+[ 'x' ] [ 'y', 'z' ]
+1 2 -1 -1
+0 5 9
+{ a: 1, b: 'two' } [ 'a', 'b' ] 1 two

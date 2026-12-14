@@ -127,7 +127,7 @@ func (l *lowerer) shapeOf(t *checker.Type) (ir.Type, string) {
 		// exactOptionalPropertyTypes, but a read of an absent one gives
 		// undefined either way. An unknown holds undefined itself.
 		optional := flags&ast.SymbolFlagsOptional != 0
-		if optional && ft.Kind != ir.KindMaybe && ft != ir.Unknown {
+		if optional && ft.Kind != ir.KindMaybe && ft.Kind != ir.KindUnknown {
 			ft = ir.MaybeOf(ft)
 		}
 		fields = append(fields, ir.Field{Name: name, Type: ft, Optional: optional})
@@ -239,6 +239,14 @@ func (l *lowerer) objectLit(n *ast.Node) ir.Expr {
 	if t.Kind == ir.KindUnion {
 		if t = l.memberFor(n, l.contextualType(n), t); t == ir.Invalid { // union.go
 			return nil
+		}
+	}
+	if t.Kind == ir.KindUnknown && t.Mixed != nil {
+		if t = l.mixedMemberFor(n, l.contextualType(n), t); t == ir.Invalid { // mixed.go
+			return nil
+		}
+		if t.Kind == ir.KindDict {
+			return l.dictLit(n, t)
 		}
 	}
 	if t.Kind != ir.KindObject {

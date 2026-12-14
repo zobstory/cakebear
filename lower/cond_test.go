@@ -198,9 +198,7 @@ func TestCondRefusals(t *testing.T) {
 	t.Parallel()
 
 	for _, tt := range []struct{ name, src, want string }{
-		{"branches of two types", "const c: boolean = true;\nconsole.log(c ? 1 : \"a\");\n", "a union of a"},
 		{"??= as a value", getters + "let z: number | undefined = num();\nconst y: number = (z ??= 1);\n", "??= used as a value is not supported yet"},
-		{"?? of two types", getters + "console.log(m ?? \"none\");\n", "a union of a"},
 		{"??= on a call's field", getters + "function bee(): B {\n  return { c: 1, s: null };\n}\nbee().s ??= \"x\";\n", "??= on anything but a variable's name"},
 		{"an optional call", "function get(): (() => number) | undefined {\n  return undefined;\n}\nconst f: (() => number) | undefined = get();\nconst n: number | undefined = f?.();\n",
 			"calling a function that may be null or undefined is not supported yet"},

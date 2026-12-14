@@ -112,7 +112,7 @@ func (e *Let) ExprSpan() Span     { return e.Span }
 // already, its undefined the read's, and so is an unknown, which holds
 // undefined itself.
 func OrUndefined(t Type) Type {
-	if t.Kind == KindMaybe || t == Unknown {
+	if t.Kind == KindMaybe || t.Kind == KindUnknown {
 		return t
 	}
 	return MaybeOf(t)
@@ -156,7 +156,7 @@ func checkMaybeNode(node any) error {
 	case *IsEmpty:
 		// An unknown is tested as it is: it holds undefined and null as
 		// values of their own (M6 plan D5).
-		if vt := n.Value.ExprType(); vt.Kind != KindMaybe && vt != Unknown {
+		if vt := n.Value.ExprType(); vt.Kind != KindMaybe && vt.Kind != KindUnknown {
 			return fmt.Errorf("a %s tested for null or undefined", vt)
 		}
 		if !n.Undefined && !n.Null {

@@ -31,9 +31,14 @@ func (l *lowerer) cast(n *ast.Node) ir.Expr {
 	case target == ir.Invalid:
 		l.failf(n, "a cast to a type the backend cannot represent yet%s", l.reason())
 		return nil
-	case target == ir.Unknown:
+	case target.Kind == ir.KindUnknown && target.Mixed == nil:
 		return l.box(n, v)
-	case v.ExprType() == ir.Unknown:
+	case target.Mixed != nil && target.Mixed.Holds(v.ExprType()):
+		return into(v, target) // a member, or a union of some: as it is
+	case target.Mixed != nil && v.ExprType().Kind != ir.KindUnknown:
+		l.failf(n, "a cast of %s to %s, which it is no member of, is not supported", aType(v.ExprType()), target)
+		return nil
+	case v.ExprType().Kind == ir.KindUnknown:
 		if why := ir.Decodable(target); why != "" {
 			l.failf(n, "a cast to %s, which holds %s, is not supported: cakebear checks a cast, and can't check that", l.checker.TypeToString(l.checker.GetTypeAtLocation(n)), why)
 			return nil
@@ -48,11 +53,11 @@ func (l *lowerer) cast(n *ast.Node) ir.Expr {
 // decoded into the data type of the slot n fills, as a cast to it is; v as
 // it is for any other value or slot.
 func (l *lowerer) decodeAny(n *ast.Node, v ir.Expr) ir.Expr {
-	if v.ExprType() != ir.Unknown || l.checker.GetTypeAtLocation(n).Flags()&checker.TypeFlagsAny == 0 {
+	if v.ExprType().Kind != ir.KindUnknown || l.checker.GetTypeAtLocation(n).Flags()&checker.TypeFlagsAny == 0 {
 		return v
 	}
 	slot := l.slotType(n)
-	if slot == ir.Invalid || slot == ir.Unknown || ir.Decodable(slot) != "" {
+	if slot == ir.Invalid || slot.Kind == ir.KindUnknown && slot.Mixed == nil || ir.Decodable(slot) != "" {
 		return v
 	}
 	return &ir.Decode{Value: v, Typ: slot, Cast: l.checker.TypeToString(l.contextualType(n)), Span: l.span(n)}

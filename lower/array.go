@@ -38,6 +38,12 @@ func (l *lowerer) arrayLit(n *ast.Node) ir.Expr {
 	if ct := l.contextualType(n); ct != nil {
 		t = elemOfMaybe(l.slotOf(ct)) // a maybe's slot takes it wrapped
 	}
+	picked := t.Kind == ir.KindUnknown && t.Mixed != nil
+	if picked {
+		if t = l.mixedMemberFor(n, l.contextualType(n), t); t == ir.Invalid { // mixed.go
+			return nil
+		}
+	}
 	if t.IsTuple() {
 		return l.tupleLit(n, t) // tuple.go
 	}
@@ -67,12 +73,12 @@ func (l *lowerer) arrayLit(n *ast.Node) ir.Expr {
 			return nil
 		}
 		var v ir.Expr
-		if own {
+		if own || picked {
 			// Its elements' slots are the outer slot's, no element type,
-			// so each is held to the literal's own, boxed when that is
-			// unknown.
+			// or a mixed union's, every member's elements at once, so each
+			// is held to the literal's own, boxed when that is unknown.
 			if v = l.exprOf(e); v != nil {
-				if v = into(v, *t.Elem); *t.Elem == ir.Unknown {
+				if v = into(v, *t.Elem); t.Elem.Kind == ir.KindUnknown {
 					v = l.box(e, v) // errors.go
 				}
 			}
@@ -113,7 +119,7 @@ func (l *lowerer) elementGet(n *ast.Node) ir.Expr {
 		return nil
 	}
 	elem, use := *arr.ExprType().Elem, l.typeOf(n)
-	if elem.Kind != ir.KindMaybe && elem != ir.Unknown && !use.Equal(ir.MaybeOf(elem)) {
+	if elem.Kind != ir.KindMaybe && elem.Kind != ir.KindUnknown && !use.Equal(ir.MaybeOf(elem)) {
 		return &ir.IndexGet{Array: arr, Index: index, Typ: elem, Span: l.elementCaret(l.span(n), n)}
 	}
 	get := &ir.IndexGet{Array: arr, Index: index, Typ: ir.OrUndefined(elem), OrUndefined: true, Span: l.elementCaret(l.span(n), n)}

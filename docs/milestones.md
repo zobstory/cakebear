@@ -141,7 +141,7 @@ Step 3, tuples, `as const` and array destructuring, is done (D6, D18):
   by a literal index, `t.length` on a name, a flow, and patterns. Nothing
   writes one, and every array method, `for…of` and a computed index are
   refused by name, since each would need a value of a union of the
-  elements' types (the mixed-unions question at the end of step 6).
+  elements' types (a mixed union's, since step 6b).
   Holding one in an `unknown` is refused too: unboxed, it would have to
   narrow as an array.
 - **`as const`** freezes nothing in Node (R16), and needed no lowering of
@@ -247,8 +247,8 @@ Step 4, unions of objects, `switch` and `Promise.allSettled`, is done
   member an object is, so a key a cast kept beyond its member's isn't
   one; and a type guard that is wrong stops the program at the use it
   licensed (`Member`), where Node reads undefined.
-- **Left refused**, each by name: unions with a primitive (the
-  mixed-unions question, for the end of step 6); a property of differing
+- **Left refused**, each by name: unions with a primitive (mixed
+  unions, step 6b's); a property of differing
   types read before narrowing; a value narrowed to `never`; `filter`
   narrowing a union's array by an inferred type guard; destructuring a
   union; `Promise.any`.
@@ -418,6 +418,104 @@ Step 6, functions in properties and object spread, is done (D9, D10, D18):
   a property not ordering the reads beside it, the required-property
   proof in lowering, and a spread's value taking the literal's slot) and
   each got the test it lacked.
+
+Step 6b, mixed unions, is done (D18). It was added to S2 on 2026-12-13,
+at step 6's end, and opened with its own measurement:
+- **The measurement** (`~/Desktop/cakebear/spikes/s2-mixed/`) split
+  wx-next's server-side mixed unions by form and laid three scopes on a
+  ladder, each counted as the server files it frees alone and once
+  packages are bound: primitives together, +1 and +1; with a primitive
+  and one of the program's own objects, +3 and +4; and with arrays, `T |
+  T[]` and null or undefined beside each, +5 and +10. The last was
+  chosen. Left out, by what they cost against what they free: a union
+  that holds itself in an array (JSON's own type), a function among the
+  members, host types, and packages' unions.
+- **The representation is the unknown's.** A mixed union is `ir.Type{Kind:
+  KindUnknown, Mixed: *ir.Mixed}` (`ir/mixed.go`), a Go `any`: its members
+  interned in one order, with flags for null and undefined. `Type.Equal`
+  holds between any two unknowns, so every path an unknown takes takes a
+  mixed union, and a test for a bare unknown is `Mixed == nil`. A member
+  into the union's slot is `ir.Box` (`into`, `lower/cond.go`), and a read
+  the checker narrowed is `ir.Unbox`, as an unknown's narrowing is: so
+  `typeof`, `Array.isArray`, truthiness, `===` and type guards needed no
+  new narrowing.
+- **Members:** number, string, boolean, the program's own objects that are
+  no tuple, arrays and dictionaries (`mixedMember`). A union of objects
+  among them is its members, each one.
+- **A union that holds itself.** Through an object's property (`author:
+  string | Author`, where an Author's posts hold their author) the union
+  is reserved while its members are mapped (`ReserveMixed`,
+  `AdoptMixed`), named by its alias so that printing its type ends.
+  Straight through an array or a dictionary it is refused: the depth of
+  the type being mapped where the union was first met is kept
+  (`unionDepth`), dictionaries not counted as a step away.
+- **Literals pick a member.** An object or array literal in a union's
+  slot is the one member the checker says it is assignable to
+  (`mixedMemberFor`), refused where that is more than one; a dictionary
+  member's literal is a dictionary's, and an array member's elements are
+  held to that member's element type.
+- **Where no slot says so.** A function whose result TypeScript inferred
+  as a union returns each value boxed: the lowerer now carries the
+  function's result type (`returns`), and a return with no contextual
+  type is held to it. `x ?? d` with a default of another type is the
+  union of both. `JSON.stringify`'s space, which TypeScript types `string
+  | number`, is lowered as the value it is.
+- **A library's union is no slot.** @types/node types `setHeader`'s value
+  `number | string | readonly string[]`, now a union the IR holds, so
+  the string passed was boxed into it and the call refused. An argument
+  to a function the program doesn't declare, whose declaration types
+  the parameter as a union, fills no slot (`libraryMixed`), as one a
+  library types unknown doesn't. The gates' tests with @types/node
+  found it.
+- **A checked cast decides by the value** (`backend/emit_mixed.go`,
+  `runtime.DecodeMixed`): a primitive the union holds is the value as it
+  is, an array is decoded as the union's array, an object as its object
+  or dictionary, null and undefined where the union may be, and anything
+  else is the cast's TypeError, naming what the union wants. A union with
+  two arrays, or two objects, has no decoder and is refused. An array or
+  a dictionary of a mixed union is the Go type JSON.parse makes, so
+  being that type says nothing of its elements: `DecodeMixedArray` and
+  `DecodeMixedDict` decode each, and give the value itself where nothing
+  changed, so identity is kept.
+- **The race rule,** until step 7: a const of a union of primitives is
+  shared as a primitive's is; one that may hold an object, an array or a
+  dictionary is an object to the rule, whatever a use narrowed it to, and
+  is frozen when each such member is readonly all the way down.
+- **Two bugs found, older than the step.** A checked cast into a shape
+  that holds itself overflowed the compiler's stack: `ir.Decodable` now
+  carries the shapes it has seen. And a function whose result TypeScript
+  inferred as `number | undefined` built invalid IR, the returned value
+  never held to the maybe: the same `returns` fixes it.
+- **Two accepted differences**, in `docs/semantics.md`: a cast of the
+  union to one member is checked, where Node's is erased; and a union
+  narrowed, then changed by a call between the test and the use, stops
+  the program at the use, saying what it is.
+- **Left refused**, each by name: a function, an Error, a promise, a host
+  value, a tuple of differing types or an extension type among the
+  members; a union that holds itself in an array or a dictionary; a
+  member's own property on a value not narrowed (`x.length` of a `string
+  | string[]`); `+` with a string and `Number()`; a cast into a union
+  with two arrays or two objects; a `number[]` where a `(string |
+  number)[]` is wanted; a `filter` narrowing the array's elements.
+- **Tests.** `TestMixedUnionsMatchNode` runs seven programs from
+  `cmd/cakec/testdata/mixed/` against Node's output (113 lines);
+  `TestMixedDifferencesFromNode` holds seven casts and changes that stop
+  the program; `TestMixedUnionsInHandlersUnderRace` serves 200 requests,
+  8 at a time, from a race build, over a frozen table of posts whose
+  author is an id or the author, each reply as Node's;
+  `TestMixedBuildRefusals`; in `lower/`, `TestMixedTypes`,
+  `TestMixedNarrowing`, `TestMixedFlows`, `TestMixedRefusals` and
+  `TestMixedInHandlers`; six tests in `ir/` and three in the runtime.
+  41 mutations, one per run: 40 turned their own assertion red, and the
+  one that removes `Decodable`'s guard ends its test in the stack
+  overflow the guard is there for, a crash and not a failed assertion.
+  Eight survived at first. Six got the test they lacked (a boolean
+  decoded into a union, an inferred maybe result, the format rule for a
+  union with no string, a cast of a value that is no member, JSON
+  destructured from `Promise.all` into a union, and two shapes differing
+  only in a property's union); the guard got its test; and one showed
+  dead code, a rule for a const of primitives that the frozen check
+  already gives, which was removed.
 
 ## S1, talking to services (2026-11-11 to 2026-12-11)
 

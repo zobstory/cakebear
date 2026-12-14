@@ -30,13 +30,17 @@ func (l *lowerer) fit(n *ast.Node, v ir.Expr) ir.Expr {
 			return l.adapt(n, v, slot)
 		}
 	}
-	if slot := l.slotType(n); slot.Kind == ir.KindArray && holdsUnknown(slot) && !slot.Equal(v.ExprType()) {
+	if slot := l.slotType(n); slot.Kind == ir.KindArray && holdsUnknown(slot) && !slot.Equal(v.ExprType()) && v.ExprType().Kind != ir.KindPromise {
 		// An array holds values of its element type only, so one of
 		// numbers isn't one of unknowns, which TypeScript allows.
-		if v.ExprType() == ir.Unknown {
+		if v.ExprType().Kind == ir.KindUnknown {
 			l.failf(n, "an unknown narrowed to an array, as Array.isArray narrows it, is not supported yet")
 		} else {
-			l.failf(n, "%s can't be used as %s yet: an array holds values of one type in cakebear, so build one of unknowns instead", aType(v.ExprType()), aType(slot))
+			of := "unknowns"
+			if slot.Elem.Mixed != nil {
+				of = "that type"
+			}
+			l.failf(n, "%s can't be used as %s yet: an array holds values of one type in cakebear, so build one of %s instead", aType(v.ExprType()), aType(slot), of)
 		}
 		return nil
 	}
@@ -49,7 +53,7 @@ func (l *lowerer) fit(n *ast.Node, v ir.Expr) ir.Expr {
 // holdsUnknown reports whether t is an unknown, or an array or a maybe of
 // one, at any depth.
 func holdsUnknown(t ir.Type) bool {
-	if t == ir.Unknown {
+	if t.Kind == ir.KindUnknown {
 		return true
 	}
 	return (t.Kind == ir.KindArray || t.Kind == ir.KindMaybe) && t.Elem != nil && holdsUnknown(*t.Elem)
@@ -66,7 +70,7 @@ func (l *lowerer) fitField(n *ast.Node, v ir.Expr, t ir.Type) ir.Expr {
 		return v
 	}
 	switch got := v.ExprType(); {
-	case t == ir.Unknown:
+	case t.Kind == ir.KindUnknown:
 		return l.box(n, v) // errors.go
 	case got.Kind == ir.KindFunc && t.Kind == ir.KindFunc:
 		return l.adapt(n, v, t)
@@ -86,7 +90,7 @@ func (l *lowerer) slotType(n *ast.Node) ir.Type {
 		return ir.Invalid
 	}
 	t := l.slotOf(ct)
-	if mentionsUnknown(t) && l.libraryTyped(n) { // errors.go
+	if mentionsUnknown(t) && (l.libraryTyped(n) || t.Mixed != nil && l.libraryMixed(n)) { // errors.go, mixed.go
 		return ir.Invalid
 	}
 	return t

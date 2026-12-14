@@ -156,7 +156,7 @@ func IsPrimitive(t Type) bool {
 // the built-in kinds have no toString of a program's, and nor have the
 // objects an unknown may hold, which give `[object Object]`.
 func ToStringable(t Type) bool {
-	return IsPrimitive(primitiveOf(t)) || primitiveOf(t) == Error || t == Unknown
+	return IsPrimitive(primitiveOf(t)) || primitiveOf(t) == Error || t.Kind == KindUnknown
 }
 
 // checkBuiltin holds a builtin call to its signature. A string argument may

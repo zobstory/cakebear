@@ -60,7 +60,7 @@ func (e *emitter) errorExpr(x ir.Expr) string {
 	case *ir.InstanceOf:
 		kind := rtPkg + "." + rtErrorKinds[x.Kind]
 		switch t := x.Value.ExprType(); {
-		case t == ir.Unknown:
+		case t.Kind == ir.KindUnknown:
 			return fmt.Sprintf("%s.InstanceOf(%s, %s)", rtPkg, e.expr(x.Value), kind)
 		case t.Kind == ir.KindMaybe:
 			return fmt.Sprintf("%s.MaybeInstanceOf(%s, %s)", rtPkg, e.expr(x.Value), kind)

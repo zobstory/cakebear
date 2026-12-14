@@ -130,10 +130,10 @@ func (l *lowerer) closureFor(n *ast.Node, own, slot *ir.Signature, drop bool) ir
 		lit.Params = append(lit.Params, param)
 	}
 	boxedOK := true
-	l.inBody(async, func() {
+	l.inFunc(sig.Result, async, func() {
 		lit.Body = append(opening(prologues), l.closureBody(n.Body(), bodyResult(sig.Result, async), discard)...)
 		lit.Body = undefinedReturns(lit.Body, returnedType(sig.Result, async), lit.Span)
-		if returnedType(sig.Result, async) == ir.Unknown && returnedType(own.Result, async) != ir.Unknown {
+		if returnedType(sig.Result, async).Kind == ir.KindUnknown && returnedType(own.Result, async).Kind != ir.KindUnknown {
 			// It returns its own type, `(n): number => …`, which the
 			// slot's unknown takes boxed.
 			eachReturn(lit.Body, func(r *ir.Return) {
@@ -216,7 +216,7 @@ func (l *lowerer) fitsSlot(n *ast.Node, own, slot *ir.Signature) bool {
 	}
 	// An unknown takes whatever it returns, boxed (errors.go), as void takes
 	// it dropped; one ending with nothing to return has no undefined yet.
-	if slot.Result == ir.Unknown && own.Result == ir.Void {
+	if slot.Result.Kind == ir.KindUnknown && own.Result == ir.Void {
 		l.failf(n, "this function returns nothing where unknown is expected, which is not supported yet; return a value")
 		return false
 	}
@@ -230,7 +230,7 @@ func (l *lowerer) fitsSlot(n *ast.Node, own, slot *ir.Signature) bool {
 // left out does, or a value wrapped or widened into the slot; a value held
 // as another type, or one the literal's own annotation types, doesn't.
 func (l *lowerer) returnsFit(n *ast.Node, lit *ir.FuncLit, own, slot *ir.Signature) bool {
-	if slot.Result == ir.Void || slot.Result == ir.Unknown || own.Result.Equal(slot.Result) {
+	if slot.Result == ir.Void || slot.Result.Kind == ir.KindUnknown || own.Result.Equal(slot.Result) {
 		return true
 	}
 	want, fits := returnedType(slot.Result, lit.Async), true

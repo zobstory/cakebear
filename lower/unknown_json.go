@@ -163,7 +163,7 @@ func (l *lowerer) arrayIsArray(n *ast.Node, c *ast.CallExpression) (ir.Expr, boo
 	if v == nil {
 		return nil, true
 	}
-	if v.ExprType() != ir.Unknown {
+	if v.ExprType().Kind != ir.KindUnknown {
 		l.failf(args[0], "Array.isArray tests an unknown here, not a %s", v.ExprType())
 		return nil, true
 	}

@@ -158,6 +158,7 @@ type Type struct {
 	Elem  *Type      // KindPromise, KindArray, KindMaybe and KindDict only
 	Shape *Shape     // KindObject only: interned, so == on it is structural
 	Union *Union     // KindUnion only: interned too
+	Mixed *Mixed     // KindUnknown only: a mixed union's members, or nil for an unknown (mixed.go)
 }
 
 var (
@@ -339,7 +340,7 @@ func (t Type) String() string {
 		if t.Elem == nil {
 			return "invalid[]"
 		}
-		if t.Elem.Kind == KindFunc || t.Elem.Kind == KindMaybe || t.Elem.Kind == KindUnion && (t.Elem.Union == nil || len(t.Elem.Union.Names) == 0) {
+		if t.Elem.Kind == KindFunc || t.Elem.Kind == KindMaybe || t.Elem.Mixed != nil || t.Elem.Kind == KindUnion && (t.Elem.Union == nil || len(t.Elem.Union.Names) == 0) {
 			return "(" + t.Elem.String() + ")[]"
 		}
 		return t.Elem.String() + "[]"
@@ -356,6 +357,9 @@ func (t Type) String() string {
 		}
 		return t.Elem.String() + " | null | undefined"
 	case KindUnknown:
+		if t.Mixed != nil {
+			return t.Mixed.String()
+		}
 		return "unknown"
 	case KindError:
 		return "Error"

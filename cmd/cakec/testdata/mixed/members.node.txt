@@ -1,0 +1,21 @@
+[ { a: 1, b: 2 } ]
+[ 'a,b', 'x' ]
+[ 3 ]
+[ 'yes', 'no', 'maybe' ]
+[ 1, 0, 3 ]
+[ 'a', '1', 'true' ]
+[ 'zed' ]
+{ title: 't', author: 'id-1' }
+[ 'id-1' ]
+2
+TWO
+4
+[ 1, 'one' ]
+[ 4, 2, 3 ]
+[ undefined ]
+[ 5 ]
+[ 'five', true ]
+[ true, true, true ]
+[ 1, 'a', true ] [ 1, 4 ]
+{ v: 1, w: [ 1, 'b' ] }
+[ 1 ] [ { a: 1 } ] [ 1, 'x' ]

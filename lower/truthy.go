@@ -75,7 +75,7 @@ func (l *lowerer) logical(n *ast.Node) ir.Expr {
 	}
 	read := readAs(x) // a maybe read as its value is tested as the maybe (dict.go)
 	x = tested(x)
-	if x.ExprType() == ir.Unknown {
+	if x.ExprType().Kind == ir.KindUnknown {
 		// TypeScript types `u || d` as `{} | D`: what the truthy unknown
 		// holds, which no type of the subset's is.
 		l.failf(n, "%s on an unknown as a value is not supported yet: narrow it first, or test it with ?? if null and undefined are what it guards", op)
