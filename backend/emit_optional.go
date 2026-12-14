@@ -106,7 +106,7 @@ func (e *emitter) optionalMethods(b *strings.Builder, s *ir.Shape) {
 			// The value goes with the key, so a read of the field reads
 			// undefined without looking at the table.
 			zero := typ + "{}"
-			if f.Type == ir.Unknown {
+			if f.Type.Kind == ir.KindUnknown {
 				zero = "nil"
 			}
 			fmt.Fprintf(b, "// %s is `delete o%s`.\n", deleterName(i), propertyAccess(f.Name))

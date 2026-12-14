@@ -130,13 +130,12 @@ func TestObjectRefusals(t *testing.T) {
 			"a P3 can't be used as a P"},
 		{"a wider object returned", "interface P { x: number }\ninterface P3 { x: number; z: number }\nfunction f(a: P3): P {\n  return a;\n}\n", "a P3 can't be used as a P"},
 		{"a wider object in a field", "interface P { x: number }\ninterface P3 { x: number; z: number }\ninterface Box { p: P }\nconst a: P3 = { x: 1, z: 2 };\nconst b: Box = { p: a };\n", "a P3 can't be used as a P"},
-		{"a union with a primitive", "const u: { a: number } | string = { a: 1 };\n", "a union of a string and a { a: number } is not supported yet"},
 		{"a tuple property", "interface Pair { p: [number, string?] }\nfunction size(b: Pair): number {\n  return 1;\n}\n", "property `p`: a tuple with an optional or a rest element is not supported yet"},
 		{"logging an object holding a function", "const o: { f: () => number } = { f: (): number => 1 };\nconsole.log(o);\n", "console.log cannot print a { f: () => number } yet: it holds a function"},
-		{"a recursive type failing partway", "interface A { d: D; bad: string | number }\ninterface D { a: A }\nfunction f(d: D): number {\n  return 1;\n}\n", "property `bad`: a union of a"},
+		{"a recursive type failing partway", "interface A { d: D; bad: string | (() => void) }\ninterface D { a: A }\nfunction f(d: D): number {\n  return 1;\n}\n", "property `bad`: a union with a () => void among members of other kinds is not supported yet"},
 		// X fails after Y was classified against X's reserved shape: Y must
 		// fail too when used later, not pass holding a shape never defined.
-		{"a type whose recursive part failed", "interface X { y: Y; bad: string | number }\ninterface Y { x: X }\nfunction f(x: X): number {\n  return 1;\n}\nfunction g(y: Y): number {\n  return 2;\n}\n",
+		{"a type whose recursive part failed", "interface X { y: Y; bad: string | (() => void) }\ninterface Y { x: X }\nfunction f(x: X): number {\n  return 1;\n}\nfunction g(y: Y): number {\n  return 2;\n}\n",
 			"parameter y has a type the backend cannot represent yet: property `x`"},
 	} {
 		_, errs := lowerProgram(t, tt.src)

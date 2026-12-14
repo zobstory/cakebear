@@ -115,6 +115,15 @@ func (l *lowerer) deepReadonly(t *checker.Type, seen map[*checker.Type]bool) str
 	case ir.KindHost:
 		return "it holds " + aType(it)
 	case ir.KindUnknown:
+		if it.Mixed != nil {
+			// A mixed union is frozen when each thing it may hold is.
+			for _, m := range l.checker.GetNonNullableType(t).Types() {
+				if why := l.deepReadonly(m, seen); why != "" {
+					return why
+				}
+			}
+			return ""
+		}
 		// What it holds is known only at run time, and may be an object
 		// held elsewhere: a call's result, say.
 		return "it is an unknown, which may hold an object or an array that can change"

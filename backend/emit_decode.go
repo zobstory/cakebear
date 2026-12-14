@@ -40,7 +40,9 @@ func (e *emitter) decoderFor(t ir.Type) string {
 	case ir.KindBoolean:
 		return rtPkg + ".DecodeBoolean"
 	case ir.KindUnknown:
-		return rtPkg + ".DecodeUnknown"
+		if t.Mixed == nil {
+			return rtPkg + ".DecodeUnknown"
+		}
 	case ir.KindError:
 		return rtPkg + ".DecodeError"
 	}
@@ -59,10 +61,14 @@ func (e *emitter) decoderFor(t ir.Type) string {
 	switch t.Kind {
 	case ir.KindMaybe:
 		body = fmt.Sprintf("\treturn %s.DecodeMaybe(v, at, %s)\n", rtPkg, e.decoderFor(*t.Elem))
-	case ir.KindArray:
-		body = fmt.Sprintf("\treturn %s.DecodeArray(v, at, %s)\n", rtPkg, e.decoderFor(*t.Elem))
-	case ir.KindDict:
-		body = fmt.Sprintf("\treturn %s.DecodeDict(v, at, %s)\n", rtPkg, e.decoderFor(*t.Elem))
+	case ir.KindArray, ir.KindDict:
+		// Of a mixed union, it is the Go type of one of unknowns, so being
+		// that type already doesn't say its elements are the union's.
+		fn := map[bool]string{false: "DecodeArray", true: "DecodeDict"}[t.Kind == ir.KindDict]
+		if t.Elem.Mixed != nil {
+			fn = map[bool]string{false: "DecodeMixedArray", true: "DecodeMixedDict"}[t.Kind == ir.KindDict]
+		}
+		body = fmt.Sprintf("\treturn %s.%s(v, at, %s)\n", rtPkg, fn, e.decoderFor(*t.Elem))
 	case ir.KindObject:
 		if t.Shape.Tuple {
 			body = e.tupleDecoder(t.Shape, goT) // emit_tuple.go
@@ -71,6 +77,8 @@ func (e *emitter) decoderFor(t ir.Type) string {
 		}
 	case ir.KindUnion:
 		body = e.unionDecoder(t.Union) // emit_union.go
+	case ir.KindUnknown:
+		body = e.mixedDecoder(t.Mixed) // emit_mixed.go
 	default:
 		body = "\tpanic(\"cakebear: no decoder for " + t.String() + "\")\n"
 	}
@@ -85,6 +93,10 @@ func decoderKey(t ir.Type, goT string) string {
 	switch t.Kind {
 	case ir.KindUnion:
 		return "union " + strconv.Itoa(t.Union.ID)
+	case ir.KindUnknown:
+		if t.Mixed != nil {
+			return "mixed " + strconv.Itoa(t.Mixed.ID)
+		}
 	case ir.KindMaybe, ir.KindArray, ir.KindDict:
 		if t.Elem != nil {
 			return strconv.Itoa(int(t.Kind)) + " of " + decoderKey(*t.Elem, goT)
@@ -113,6 +125,10 @@ func wantOf(t ir.Type) string {
 		return "an Error"
 	case ir.KindMaybe:
 		return wantOf(*t.Elem) + ", null or undefined"
+	case ir.KindUnknown:
+		if t.Mixed != nil {
+			return mixedWant(t.Mixed) // emit_mixed.go
+		}
 	}
 	return "a value"
 }

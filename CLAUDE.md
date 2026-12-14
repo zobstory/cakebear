@@ -284,7 +284,7 @@ bodyless overloads) is not legal in a `.ts` file, which is why workload B is
 491 files rather than 3000. The table also predates the rebase onto
 `microsoft/TypeScript`, so re-measure before comparing against it.
 
-## Current phase: **S2**, object types (steps 1 to 6 of 8 done)
+## Current phase: **S2**, object types (steps 1 to 6b done; 7 and 8 left)
 
 P0–P5, M1–M7 and S1 are done. cakebear is a **back-end server compiler**
 (zob, 2026-11-10): the roadmap after M7 is ordered by what a TypeScript
@@ -307,9 +307,13 @@ form grain `spikes/s2-measure/`), Node's semantics measured case by case
   Node's `undefined`; used as the value TypeScript typed it, it stops the
   program, saying so (an accepted difference).
 - Out: flows between differing shapes, `{}` as a type, `this` in a
-  literal's method, mixed unions (`string | number`: a question for the end
-  of step 6), `enum` (refused, saying why), `for…in`, `Map` and `Set` (S3),
-  package types (S4), generics and classes (S5).
+  literal's method, `enum` (refused, saying why), `for…in`, `Map` and
+  `Set` (S3), package types (S4), generics and classes (S5).
+- **Mixed unions joined the scope on 2026-12-13** (zob, at step 6's end),
+  as step 6b, at the scope a measurement set (`spikes/s2-mixed/`):
+  primitives together, and a primitive with an own object, an array or a
+  dictionary. Out: a union holding itself in an array (JSON's own type),
+  and a function or a host value among the members.
 - S2 alone lowers few more of wx-next's server files, as S1 did: at B+,
   +18 of 1,818 alone and +36 once packages are bound. So the scope was
   chosen by what a server written for cakebear needs to model its data.
@@ -345,11 +349,16 @@ What each step lowers and refuses, its tests and its measurements are in
   spread into a known shape or a dictionary, built a step at a time
   (`lower/callvalue.go`, `lower/spreadvalue.go`).
 
-**Next: step 7,** the race rule over all of it, with the gaps steps 5
-and 6 left it (a frozen const cast back from an `unknown`; a shared table
-of functions, which a handler can't use yet even when readonly). Then 8,
-the reference server, the re-measurement and docs. The mixed-unions
-question (`string | number`) is open with zob since step 6's end.
+- 6b: mixed unions (`string | number`, an id or its document, `T | T[]`),
+  held as an unknown is and narrowed by `typeof`, `Array.isArray`,
+  truthiness, a literal or a type guard; JSON cast into one by what the
+  value is (`lower/mixed.go`, `backend/emit_mixed.go`, `runtime/mixed.go`).
+
+**Next: step 7,** the race rule over all of it, with the gaps steps 5, 6
+and 6b left it (a frozen const cast back from an `unknown`; a shared
+table of functions, which a handler can't use yet even when readonly; a
+mixed union that may hold an object, shared only when frozen whatever it
+holds). Then 8, the reference server, the re-measurement and docs.
 
 Open beside the steps:
 - **The Hono binding spike** is due before step 8 (S4, below).

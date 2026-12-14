@@ -64,7 +64,7 @@ func (e *UnknownIndex) ExprSpan() Span   { return e.Span }
 // checkUnknownJSON holds the nodes above to their operands' types.
 func checkUnknownJSON(n Expr) error {
 	want := func(e Expr, t Type, what string) error {
-		if got := e.ExprType(); got != t {
+		if got := e.ExprType(); got != t && (t != Unknown || got.Kind != KindUnknown) {
 			return fmt.Errorf("%s of %s, not %s", what, article(got.String()), article(t.String()))
 		}
 		return nil
@@ -112,23 +112,35 @@ func (e *Decode) ExprSpan() Span { return e.Span }
 // Decodable reports why a value of type t can't come out of a checked
 // cast, or "" when it can: data only, and no extension type, which a cast
 // would have to range-check (not done yet).
-func Decodable(t Type) string {
+func Decodable(t Type) string { return decodable(t, map[any]bool{}) }
+
+// decodable is Decodable, with the shapes and mixed unions it is inside,
+// which a type that holds itself reaches again.
+func decodable(t Type, seen map[any]bool) string {
 	switch t.Kind {
-	case KindNumber, KindString, KindBoolean, KindUnknown:
+	case KindNumber, KindString, KindBoolean, KindError:
 		return ""
-	case KindError:
-		return ""
+	case KindUnknown:
+		if t.Mixed == nil || seen[t.Mixed] {
+			return ""
+		}
+		seen[t.Mixed] = true
+		return t.Mixed.decodable(seen)
 	case KindMaybe, KindArray, KindDict:
 		if t.Elem == nil {
 			return "an incomplete type"
 		}
-		return Decodable(*t.Elem)
+		return decodable(*t.Elem, seen)
 	case KindObject:
 		if t.Shape == nil {
 			return "an incomplete type"
 		}
+		if seen[t.Shape] {
+			return ""
+		}
+		seen[t.Shape] = true
 		for _, f := range t.Shape.Fields {
-			if why := Decodable(f.Type); why != "" {
+			if why := decodable(f.Type, seen); why != "" {
 				return why
 			}
 		}
@@ -141,7 +153,7 @@ func Decodable(t Type) string {
 			return "a union of objects that no one property's literal types tell apart"
 		}
 		for _, m := range t.Union.Members {
-			if why := Decodable(ObjectOf(m)); why != "" {
+			if why := decodable(ObjectOf(m), seen); why != "" {
 				return why
 			}
 		}

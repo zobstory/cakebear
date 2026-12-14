@@ -36,7 +36,9 @@ func (l *lowerer) dictType(t *checker.Type) (ir.Type, string) {
 	case infos[0].KeyType().Flags()&(checker.TypeFlagsString|checker.TypeFlagsNumber) == 0:
 		return ir.Invalid, "an index signature keyed by " + c.TypeToString(infos[0].KeyType()) + " is not supported yet; a dictionary's keys are strings or numbers"
 	}
+	l.p.dicts++ // no step away from a union that holds itself (mixed.go)
 	elem := l.typeFromType(infos[0].ValueType())
+	l.p.dicts--
 	switch {
 	case l.p.pending[t] != nil:
 		return ir.Invalid, "a dictionary type that refers to itself is not supported yet"
@@ -149,7 +151,7 @@ func (l *lowerer) dictValue(n *ast.Node, v ir.Expr, t ir.Type) ir.Expr {
 	if v = into(v, elem); v.ExprType().Equal(elem) {
 		return v
 	}
-	if elem == ir.Unknown {
+	if elem.Kind == ir.KindUnknown {
 		return l.box(n, v) // errors.go
 	}
 	l.failf(n, "%s can't be a value of %s", aType(v.ExprType()), aType(t))
@@ -294,7 +296,7 @@ func (l *lowerer) heldMissing(sym *ast.Symbol) (ir.Type, bool) {
 	}
 	recv := init.Expression()
 	t := l.typeFromTypeQuiet(l.checker.GetTypeAtLocation(recv))
-	if t.Kind != ir.KindDict || t.Elem.Kind == ir.KindMaybe || *t.Elem == ir.Unknown || t.Elem.Kind == ir.KindFunc {
+	if t.Kind != ir.KindDict || t.Elem.Kind == ir.KindMaybe || t.Elem.Kind == ir.KindUnknown || t.Elem.Kind == ir.KindFunc {
 		return ir.Invalid, false // a function is called by its name, which a maybe has none to call by
 	}
 	if !l.typeFromTypeQuiet(l.checker.GetTypeAtLocation(init)).Equal(*t.Elem) {

@@ -123,7 +123,8 @@ Flows are exact (M4 plan D5): a value of one shape can't fill a slot of
 another, even where TypeScript allows an object with more fields. Refused by
 name: an index signature beside named properties (a dictionary since S2
 step 1, below), unions (but for
-M5's maybes, and of objects since S2 step 4, below), intersections (but of
+M5's maybes, of objects since S2 step 4 and mixed ones since step 6b,
+below), intersections (but of
 object types and brands since S2 step 5, below), classes, accessors (a method is a property holding a function since S2
 step 6, below), computed, numeric and
 integer-like keys, `__proto__`, spread (but for M5's conditional spread,
@@ -336,7 +337,8 @@ returning never as the default of `??` or a branch of `?:`; and a request
 handler or a spawned function using an unknown created outside it, which
 may hold an object that can change.
 
-Refused by name: other unions (of objects since S2 step 4, below), a type
+Refused by name: other unions (of objects since S2 step 4 and mixed ones
+since step 6b, below), a type
 that is only null or undefined, an
 optional call `f?.()` (calling a function that may be empty), `??=` as a
 value, `||=` and `&&=` (truthiness, step 7), `delete` as a value or of
@@ -476,8 +478,8 @@ Since S2 step 4 (`lower/union.go`, `lower/switch.go`,
   every member is frozen, and a readonly member can't fill a slot of a
   union whose member can be written.
 
-Refused by name: a union of an object and a primitive, or of primitives
-(`string | number`: the mixed-unions question); a property whose type
+Refused by name (a union with a primitive is a mixed union's, since step
+6b, below): a property whose type
 differs between members, read before narrowing; a value narrowed to
 `never` (`const _: never = x`: throw an Error in its place); an object
 literal that could be more than one member; a cast into a union with no
@@ -571,6 +573,60 @@ type, and one that would name a readonly value mutable. In a request
 handler, a table of functions created outside it, even a readonly one (a
 function's captures can change: step 7's), and a spread of a shared object
 that isn't frozen.
+
+Since S2 step 6b (`lower/mixed.go`, `backend/emit_mixed.go`,
+`backend/runtime/mixed.go`), mixed unions, a union whose members are of
+different kinds:
+- primitives together, `string | number`, `boolean | string`, and literals
+  of different primitives, `"auto" | 0`; a primitive with one of the
+  program's own objects, `string | Author`, an id or the document; with an
+  array, `string | string[]`, an array of the union included, `T | T[]`;
+  with a dictionary; and any of them with `null` and `undefined` too, an
+  optional property and an optional parameter included;
+- one that holds itself through an object's property, `interface Doc {
+  author: string | Doc }`;
+- a union TypeScript infers: a function's result where its returns differ,
+  `x ?? "none"` with a default of another type, and an array literal of
+  mixed elements, `[1, "a"]`, a `(string | number)[]`;
+- narrowing wherever the checker narrows: `typeof x === "string"`,
+  `"number"`, `"boolean"` and `"object"`, `==` and `!=` forms too,
+  `Array.isArray(x)`, truthiness, `=== null`, `=== undefined` and `===` a
+  literal, a `switch` over its literals, a type-guard function `v is
+  string`, and `??`. Narrowed, the value is its member, with everything
+  that member has;
+- not narrowed: passing it on to a slot of the same union, of a wider one
+  or of an `unknown`; returning it; `String(x)` and a template literal;
+  `===` and `!==` with a value or another union; `console.log` and
+  `JSON.stringify`, as Node prints and writes each member; a literal
+  filling it, an object or array literal taking the one member it can be;
+- a checked cast into one, and JSON's `any` in a slot of one: the value
+  decides the member, a primitive the union holds as it is, an array
+  decoded as its array member and an object as its object or dictionary,
+  and anything else is the cast's TypeError (see the accepted
+  differences). A cast of a member to its union, `"s" as string | number`,
+  checks nothing; a cast of the union to one member, `v as string`, is
+  checked;
+- the race rule: a const of a union of primitives is shared with a handler
+  as a primitive's is. One that may hold an object, an array or a
+  dictionary is an object to the rule: shared only frozen, each such
+  member readonly all the way down.
+
+Refused by name: a function among the members (it is called by what it
+is); an Error, a promise, `Date`, `URL` and every other host value; a
+tuple of differing types; an extension type (`string | i32`); an object
+holding a function; a union that holds itself in an array or a
+dictionary, JSON's own type, `type J = string | J[]`; a member's own
+property or method on a value not narrowed, `x.length` of a `string |
+string[]` (narrow it first, with `typeof` or `Array.isArray`); `+` with
+a string and `Number()` (write a template literal, or narrow); a
+literal that could be more than one member; a cast into a union with more
+than one array, or more than one object or dictionary, which a value
+doesn't tell apart; an array of one member where an array of the union
+is wanted (`number[]` as `(string | number)[]`: an array holds values of
+one type); `JSON.stringify`'s space as a `string | number` not narrowed;
+a union with a string member first among `console.log`'s several
+arguments (Node would treat a string as a format); and a `filter` that
+narrows the array's elements.
 
 Names TypeScript allows and Go doesn't are escaped (`backend/mangle.go`):
 `$`, combining marks (an `é` written as `e` and U+0301), the joiners U+200C

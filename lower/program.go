@@ -39,6 +39,14 @@ type program struct {
 	// unions is the unions being mapped, to refuse one that refers to
 	// itself (maybe.go).
 	unions map[*checker.Type]*ir.Union
+	// unionDepth is, for each of those, how many object types were being
+	// classified when it was met, and mixed the mixed union reserved for
+	// one found to hold itself through an object (mixed.go). dicts counts
+	// the dictionaries among the types being classified, which are no
+	// such object: a union may not hold itself straight through one.
+	unionDepth map[*checker.Type]int
+	mixed      map[*checker.Type]*ir.Mixed
+	dicts      int
 	// frozen keeps, per const declaration, why it isn't frozen, or "" when
 	// it is (frozen.go).
 	frozen map[*ast.Node]string

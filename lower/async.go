@@ -57,6 +57,17 @@ func (l *lowerer) inBody(async bool, f func()) {
 	f()
 }
 
+// inFunc is inBody for a function of the given result, which a return in it
+// is held to where the checker gives its value no slot: a function written
+// without a result's annotation, whose `return 1` and `return "a"` each fill
+// the union TypeScript inferred.
+func (l *lowerer) inFunc(result ir.Type, async bool, f func()) {
+	saved := l.returns
+	l.returns = bodyResult(result, async)
+	defer func() { l.returns = saved }()
+	l.inBody(async, f)
+}
+
 // bodyResult is what a return statement in a function body carries: the
 // function's result, or for an async function the promise's element.
 func bodyResult(result ir.Type, async bool) ir.Type {
@@ -144,6 +155,11 @@ func (l *lowerer) returnStmt(n *ast.Node) []ir.Stmt {
 			}
 		} else if v = l.fit(s.Expression, v); v == nil {
 			return nil
+		}
+		if r := l.returns; (r.Kind == ir.KindMaybe || r.Mixed != nil) && !v.ExprType().Equal(r) && l.contextualType(s.Expression) == nil {
+			if held := into(v, r); held.ExprType().Equal(r) {
+				v = held
+			}
 		}
 		out.Value = v
 		if l.never(s.Expression, out.Value) { // errors.go

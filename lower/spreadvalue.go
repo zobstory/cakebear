@@ -282,13 +282,13 @@ func (l *lowerer) spreadSource(p *ast.Node, t ir.Type) (ir.SpreadStep, bool) {
 // any value used as the type TypeScript narrowed it to does (ir.Unwrap).
 func (l *lowerer) copied(p *ast.Node, v *ir.FieldGet, slot ir.Type) ir.Expr {
 	out := into(v, slot)
-	if vt := v.Typ; vt.Kind == ir.KindMaybe && slot.Kind != ir.KindMaybe && slot != ir.Unknown {
+	if vt := v.Typ; vt.Kind == ir.KindMaybe && slot.Kind != ir.KindMaybe && slot.Kind != ir.KindUnknown {
 		out = into(&ir.Unwrap{Value: v, Typ: *vt.Elem, Span: v.Span}, slot)
 	}
 	switch {
 	case out.ExprType().Equal(slot):
 		return out
-	case slot == ir.Unknown:
+	case slot.Kind == ir.KindUnknown:
 		return l.box(p, out) // errors.go
 	}
 	shape := v.Object.ExprType().Shape

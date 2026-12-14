@@ -59,6 +59,7 @@ type lowerer struct {
 	funcDepth int
 	// discard drops what a function literal filling a void slot returns.
 	discard bool
+	returns ir.Type // what a return in the function being lowered carries
 	// async is set while lowering an async body, where an await may be.
 	async bool
 	// resolvers holds the type of each Promise executor's resolve parameter,
@@ -268,7 +269,7 @@ func (l *lowerer) function(n *ast.Node) *ir.Func {
 	}
 
 	l.funcResult(n, fn)
-	l.inBody(fn.Async, func() { fn.Body = append(opening(prologues), l.block(decl.Body)...) })
+	l.inFunc(fn.Result, fn.Async, func() { fn.Body = append(opening(prologues), l.block(decl.Body)...) })
 	fn.Body = undefinedReturns(fn.Body, returnedType(fn.Result, fn.Async), fn.Span)
 	return fn
 }

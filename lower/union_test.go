@@ -151,9 +151,8 @@ func TestUnionRefusals(t *testing.T) {
 	t.Parallel()
 	const ab = "interface A { k: \"a\"; v: number }\ninterface B { k: \"b\"; w: string }\n"
 	for _, tt := range []struct{ name, src, want string }{
-		{"with a primitive", "interface A { a: number }\nconst x: A | string = { a: 1 };\n", "a union of a string and an A is not supported yet"},
 		{"a property of two types", "interface A { k: \"a\"; v: number }\ninterface B { k: \"b\"; v: string }\nfunction f(x: A | B): void {\n  console.log([x.v]);\n}\n",
-			"a union of a string and a number is not supported yet"},
+			"property v isn't of one type in every member of A | B: reading it from a union is not supported yet, so narrow the value to one member first"},
 		{"narrowed to never", ab + "function f(x: A | B): void {\n  if (x.k === \"a\") { return; }\n  if (x.k === \"b\") { return; }\n  const z: never = x;\n}\n",
 			"x is narrowed to never here, every member of A | B ruled out, and a value of no type is not supported yet: throw an Error in its place"},
 		{"a literal of more than one member", "interface A { v: number }\ninterface B { v: number; w?: string }\nconst x: A | B = { v: 1 };\n",

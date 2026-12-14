@@ -96,8 +96,6 @@ func TestIntersectionRefusals(t *testing.T) {
 			"an intersection with bigint is not supported yet; only of object types, or of a primitive and the object types that brand it"},
 		{"with a tuple", "function f(h: [number, string] & { tag: string }): void {}\n",
 			"is not supported yet; only of object types"},
-		{"over a union with a primitive", "const t: { a: number } & (string | { b: number }) = { a: 1, b: 2 };\n",
-			"a union of a string and a { a: number; b: number } is not supported yet"},
 		{"a string brand's property", "type Id = string & { readonly __brand: \"Id\" };\nconst id = \"a\" as Id;\nconsole.log(id.__brand);\n",
 			"__brand is a brand's property, which only TypeScript sees: the value is its primitive, and has no such property when the program runs"},
 		{"a number brand's property", "type Cm = number & { readonly __unit: \"cm\" };\nconst c = 1 as Cm;\nconsole.log(c.__unit);\n",

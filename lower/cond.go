@@ -78,7 +78,7 @@ func (l *lowerer) conditional(n *ast.Node) ir.Expr {
 			return nil
 		}
 		then, els = into(then, t), into(els, t)
-		if t == ir.Unknown {
+		if t.Kind == ir.KindUnknown {
 			// Its own type, with no unknown's slot to box each branch.
 			if then, els = l.box(c.WhenTrue, then), l.box(c.WhenFalse, els); then == nil || els == nil {
 				return nil
@@ -96,6 +96,13 @@ func (l *lowerer) conditional(n *ast.Node) ir.Expr {
 // null or undefined into a maybe, an extension type into a number.
 func into(v ir.Expr, t ir.Type) ir.Expr {
 	v = widenedInto(v, t) // union.go
+	if t.Kind == ir.KindUnknown && t.Mixed != nil && v.ExprType().Kind != ir.KindUnknown {
+		// A member into its mixed union's slot is boxed, as into an
+		// unknown's: TypeScript has checked it is one, so it is data.
+		if member := asNumber(v); t.Mixed.Holds(member.ExprType()) {
+			return &ir.Box{Value: member, Span: v.ExprSpan()}
+		}
+	}
 	if t == ir.Number && v.ExprType().IsNumeric() && v.ExprType() != ir.Number {
 		return asNumber(v)
 	}
@@ -130,7 +137,7 @@ func (l *lowerer) coalesce(n *ast.Node) ir.Expr {
 	}
 	x = tested(x) // dict.go
 	xt := x.ExprType()
-	if xt == ir.Unknown {
+	if xt.Kind == ir.KindUnknown {
 		// Tested as it is (D5), and so is the whole: the checker's type for
 		// it, `{} | D`, is no type the subset holds.
 		if d = l.box(b.Right, d); d == nil {
@@ -153,13 +160,20 @@ func (l *lowerer) coalesce(n *ast.Node) ir.Expr {
 		l.failf(b.Right, "a call that never returns, as the default of ??, is not supported yet: test the value with an if, and throw there")
 		return nil
 	}
-	if d = into(d, t); !d.ExprType().Equal(t) || !t.Equal(xt) && !t.Equal(*xt.Elem) {
-		l.failf(n, "?? of %s and %s is not supported yet", aType(xt), aType(d.ExprType()))
+	// A default of another type than x's makes the whole a mixed union,
+	// which x's value is boxed into.
+	mixed := t.Mixed != nil && t.Mixed.Holds(*xt.Elem)
+	if dt := d.ExprType(); !into(d, t).ExprType().Equal(t) || !mixed && !t.Equal(xt) && !t.Equal(*xt.Elem) {
+		l.failf(n, "?? of %s and %s is not supported yet", aType(xt), aType(dt))
 		return nil
 	}
+	d = into(d, t)
 	return l.hold(x, func(held func() ir.Expr) ir.Expr {
 		present := held()
-		if !t.Equal(xt) {
+		switch {
+		case mixed:
+			present = into(&ir.Unwrap{Value: present, Typ: *xt.Elem, Span: present.ExprSpan()}, t)
+		case !t.Equal(xt):
 			present = &ir.Unwrap{Value: present, Typ: t, Span: present.ExprSpan()}
 		}
 		test := &ir.IsEmpty{Value: held(), Undefined: true, Null: true, Span: l.span(b.Left)}
@@ -198,7 +212,7 @@ func (l *lowerer) chain(n *ast.Node) ir.Expr {
 	// The chain is a maybe of its last link, or an unknown when that is one,
 	// which holds undefined itself.
 	t := l.typeOf(n)
-	if use := t; read != nil && storable(t) && t.Kind != ir.KindMaybe && t != ir.Unknown {
+	if use := t; read != nil && storable(t) && t.Kind != ir.KindMaybe && t.Kind != ir.KindUnknown {
 		// The checker types the chain as its last link, the head never
 		// undefined to it: the chain is a read used as its value in turn.
 		if v := l.chainFrom(n, head, h, ir.MaybeOf(t)); v != nil {
@@ -219,7 +233,7 @@ func (l *lowerer) chain(n *ast.Node) ir.Expr {
 			return &ir.Cond{Test: &ir.Unary{Op: ir.OpNot, Operand: empty, Typ: ir.Boolean, Span: empty.Span}, Then: inner, Typ: ir.Void, Span: l.span(n)}
 		})
 	}
-	if t.Kind != ir.KindMaybe && t != ir.Unknown {
+	if t.Kind != ir.KindMaybe && t.Kind != ir.KindUnknown {
 		l.failf(n, "this optional chain has a type the backend cannot represent yet%s", l.reason())
 		return nil
 	}
@@ -237,7 +251,7 @@ func (l *lowerer) chainFrom(n, head *ast.Node, h ir.Expr, t ir.Type) ir.Expr {
 			return nil
 		}
 		test := &ir.IsEmpty{Value: held(), Undefined: true, Null: true, Span: l.span(head)}
-		if t == ir.Unknown {
+		if t.Kind == ir.KindUnknown {
 			if inner = l.box(n, inner); inner == nil {
 				return nil
 			}
@@ -358,7 +372,7 @@ func (l *lowerer) coalesceAssign(stmt, expr *ast.Node) ([]ir.Stmt, bool) {
 	}
 	t := cur.ExprType()
 	switch {
-	case t == ir.Unknown:
+	case t.Kind == ir.KindUnknown:
 		if d = l.box(b.Right, d); d == nil {
 			return nil, true
 		}

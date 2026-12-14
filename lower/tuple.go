@@ -232,7 +232,7 @@ func (l *lowerer) elementAt(at *ast.Node, source ir.Expr, i int, use ir.Type, ma
 	}
 	elem := *t.Elem
 	index := &ir.NumberLit{Value: float64(i), Span: l.span(at)}
-	if !maybe && elem.Kind != ir.KindMaybe && elem != ir.Unknown && !use.Equal(ir.MaybeOf(elem)) {
+	if !maybe && elem.Kind != ir.KindMaybe && elem.Kind != ir.KindUnknown && !use.Equal(ir.MaybeOf(elem)) {
 		return &ir.IndexGet{Array: source, Index: index, Typ: elem, Span: l.span(at)}
 	}
 	return &ir.IndexGet{Array: source, Index: index, Typ: ir.OrUndefined(elem), OrUndefined: true, Span: l.span(at)}

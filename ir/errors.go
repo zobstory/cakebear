@@ -267,14 +267,14 @@ func checkErrorNode(node any) error {
 	case *Box:
 		t := n.Value.ExprType()
 		switch {
-		case t == Void, t == Unknown, t.Kind == KindInvalid, t.IsExtension():
+		case t == Void, t.Kind == KindUnknown, t.Kind == KindInvalid, t.IsExtension():
 			return fmt.Errorf("%s boxed as unknown", article(t.String()))
 		}
 		if what := Unserializable(t, nil); what != "" {
 			return fmt.Errorf("%s boxed as unknown, which holds %s", article(t.String()), what)
 		}
 	case *Unbox:
-		if t := n.Value.ExprType(); t != Unknown {
+		if t := n.Value.ExprType(); t.Kind != KindUnknown {
 			return fmt.Errorf("%s unboxed as %s", article(t.String()), article(n.Typ.String()))
 		}
 		switch n.Typ.Kind {
@@ -283,7 +283,7 @@ func checkErrorNode(node any) error {
 		}
 	case *InstanceOf:
 		switch t := n.Value.ExprType(); {
-		case t == Unknown, t == Error, t.Kind == KindMaybe && t.Elem != nil && *t.Elem == Error:
+		case t.Kind == KindUnknown, t == Error, t.Kind == KindMaybe && t.Elem != nil && *t.Elem == Error:
 		default:
 			return fmt.Errorf("%s tested for instanceof %s", article(t.String()), n.Kind)
 		}
@@ -291,7 +291,7 @@ func checkErrorNode(node any) error {
 			return fmt.Errorf("instanceof %s", n.Kind)
 		}
 	case *TypeOf:
-		if t := n.Value.ExprType(); t != Unknown {
+		if t := n.Value.ExprType(); t.Kind != KindUnknown {
 			return fmt.Errorf("typeof of %s, which is known while compiling", article(t.String()))
 		}
 		if n.Tag < 0 || int(n.Tag) >= len(typeTagNames) {

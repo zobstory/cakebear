@@ -76,7 +76,7 @@ func (s *Shape) String() string {
 		case f.Optional && f.Type.Kind == KindMaybe && f.Type.Elem != nil:
 			parts[i] = f.Name + "?: " + f.Type.Elem.String()
 			continue
-		case f.Optional && f.Type == Unknown: // which holds undefined itself
+		case f.Optional && f.Type.Kind == KindUnknown: // which holds undefined itself
 			parts[i] = f.Name + "?: " + f.Type.String()
 			continue
 		}
@@ -99,6 +99,8 @@ type Shapes struct {
 	byKey map[string]*Shape
 
 	unions     map[string]*Union // union.go
+	mixed      map[string]*Mixed // mixed.go
+	mixedCount int
 	unionCount int
 }
 
@@ -201,6 +203,10 @@ func writeTypeKey(b *strings.Builder, t Type) {
 	case KindUnion:
 		if t.Union != nil {
 			b.WriteString("|" + strconv.Itoa(t.Union.ID))
+		}
+	case KindUnknown:
+		if t.Mixed != nil {
+			b.WriteString("m" + strconv.Itoa(t.Mixed.ID))
 		}
 	case KindPromise, KindArray, KindMaybe, KindDict:
 		b.WriteByte('<')

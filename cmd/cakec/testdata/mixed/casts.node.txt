@@ -1,0 +1,18 @@
+[ 1, 'a' ]
+[ true ]
+{ a: 1, b: [ 'x' ] }
+{ id: '1', author: { id: '2', author: null }, extra: true } 2
+[ 5 ]
+[
+  { id: 7, tags: [ 'a' ] },
+  { id: 'k', tags: 't', ttl: { seconds: 3 } },
+  { id: 1, tags: [], ttl: null }
+]
+[ 8, 1, 'none' ]
+[ 1, 't', 3 ]
+[ 2, 0, 'null' ]
+[ 3 ]
+[ 7, 7, 7, true ]
+[ 'str', 'lit' ]
+[ [ 'a' ], 'b' ]
+[ true, 'on', false ] [ false, 2, true ]

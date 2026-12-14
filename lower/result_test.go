@@ -36,8 +36,9 @@ async function later() {
 		}
 	}
 
-	// One TypeScript infers as a union is refused, pointing at the annotation.
-	_, errs := lowerSource(t, "function either(b: boolean) {\n  if (b) {\n    return 1;\n  }\n  return \"a\";\n}\n")
+	// One TypeScript infers as a union the subset has no type for is
+	// refused, pointing at the annotation.
+	_, errs := lowerSource(t, "function either(b: boolean) {\n  if (b) {\n    return 1;\n  }\n  return (): number => 2;\n}\n")
 	if msgs := joinMsgs(errs); !strings.Contains(msgs, "function either returns a type the backend cannot represent yet") || !strings.Contains(msgs, "annotating its result may help") {
 		t.Errorf("errors = %q, want either's result refused, with the hint", msgs)
 	}

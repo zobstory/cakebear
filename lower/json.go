@@ -57,7 +57,7 @@ func (l *lowerer) jsonStringify(n *ast.Node, c *ast.CallExpression) ir.Expr {
 	if value == nil || !l.serializable(args[0], value.ExprType()) {
 		return nil
 	}
-	if admitsUndefined(l.checker.GetTypeAtLocation(args[0])) || value.ExprType() == ir.Unknown {
+	if admitsUndefined(l.checker.GetTypeAtLocation(args[0])) || value.ExprType().Kind == ir.KindUnknown {
 		l.failf(args[0], "JSON.stringify of a value that may be undefined is not supported: for undefined it returns undefined, not a string")
 		return nil
 	}
@@ -67,10 +67,14 @@ func (l *lowerer) jsonStringify(n *ast.Node, c *ast.CallExpression) ir.Expr {
 		return nil
 	}
 	if len(args) == 3 {
-		// TypeScript takes a string or a number here, and a union-typed space
-		// has already been refused, so this is one or the other (Validate
-		// holds it to that).
-		if out.Space = l.expr(args[2]); out.Space == nil {
+		// TypeScript takes a string or a number here. exprOf: the value as
+		// it is, not boxed into that union's slot. Validate holds it to a
+		// string or a number, so a space that is itself the union is refused.
+		if out.Space = l.exprOf(args[2]); out.Space == nil {
+			return nil
+		}
+		if out.Space.ExprType().Kind == ir.KindUnknown {
+			l.failf(args[2], "a space that may be a string or a number is not supported yet: narrow it with typeof first")
 			return nil
 		}
 		if out.Space.ExprType().Kind == ir.KindMaybe {

@@ -25,16 +25,24 @@ import (
 // a tree's `Leaf | Node` does, is reserved there instead (unionAgain).
 func (l *lowerer) unionType(t *checker.Type) ir.Type {
 	if _, pending := l.p.unions[t]; pending {
+		if mixedLike(t) {
+			return l.mixedAgain(t) // mixed.go: through an object, it may
+		}
 		return l.unionAgain(t) // union.go: one of objects may
 	}
 	if l.p.unions == nil {
-		l.p.unions = map[*checker.Type]*ir.Union{}
+		l.p.unions, l.p.unionDepth = map[*checker.Type]*ir.Union{}, map[*checker.Type]int{}
 	}
-	l.p.unions[t] = nil
+	l.p.unions[t], l.p.unionDepth[t] = nil, len(l.p.pending)-l.p.dicts
 	logged := len(l.p.objectLog)
 	typ := l.unionOf(typeName(t), t.Types())
 	reserved := l.p.unions[t]
 	delete(l.p.unions, t)
+	delete(l.p.unionDepth, t)
+	if again := l.p.mixed[t]; again != nil {
+		delete(l.p.mixed, t)
+		return l.mixedDefined(again, typ, logged)
+	}
 	if reserved != nil {
 		return l.unionDefined(t, reserved, typ, logged)
 	}
@@ -43,12 +51,14 @@ func (l *lowerer) unionType(t *checker.Type) ir.Type {
 
 // unionOf is unionType of a union's members.
 func (l *lowerer) unionOf(name string, members []*checker.Type) ir.Type {
-	elem, empty := ir.Invalid, false
+	elem, undefined, null, mixed := ir.Invalid, false, false, false
 	var objects []*checker.Type // the members that are objects, and their shapes
 	var shapes []*ir.Shape
+	var types []ir.Type
 	for _, m := range members {
 		if m.Flags()&(checker.TypeFlagsNull|checker.TypeFlagsUndefined) != 0 {
-			empty = true
+			undefined = undefined || m.Flags()&checker.TypeFlagsUndefined != 0
+			null = null || m.Flags()&checker.TypeFlagsNull != 0
 			continue
 		}
 		mt := l.typeFromType(m)
@@ -63,14 +73,18 @@ func (l *lowerer) unionOf(name string, members []*checker.Type) ir.Type {
 			elem = mt
 		case elem == ir.Invalid:
 			elem = mt
-		case !mt.Equal(elem):
-			l.because("a union of " + aType(elem) + " and " + aType(mt) + " is not supported yet")
-			return ir.Invalid
+		case mt.Kind != elem.Kind || mt.Mixed != elem.Mixed || !mt.Equal(elem):
+			mixed = true // members of different kinds (mixed.go)
 		}
+		types = append(types, mt)
+	}
+	if mixed {
+		return l.mixedOf(types, undefined, null)
 	}
 	if len(objects) > 1 {
 		elem = l.objectUnion(name, objects, shapes)
 	}
+	empty := undefined || null
 	switch {
 	case elem == ir.Invalid:
 		l.because("a type that is only null or undefined is not supported yet")
@@ -107,7 +121,7 @@ func narrowed(read ir.Expr, use ir.Type, span ir.Span) ir.Expr {
 	switch {
 	case t.Kind == ir.KindMaybe && use.Equal(*t.Elem):
 		return &ir.Unwrap{Value: read, Typ: use, Span: span}
-	case t == ir.Unknown && use != ir.Unknown && use != ir.Invalid && use != ir.Void:
+	case t.Kind == ir.KindUnknown && use.Kind != ir.KindUnknown && use != ir.Invalid && use != ir.Void:
 		return &ir.Unbox{Value: read, Typ: use, Span: span}
 	}
 	return read
@@ -125,7 +139,8 @@ func (l *lowerer) stored(n *ast.Node) (ir.Type, bool) {
 	return l.storedUnknown(n)
 }
 
-// storedUnknown is ir.Unknown when the binding n names is declared one, as
+// storedUnknown is the type of the binding n names when it is declared an
+// unknown, or a mixed union, which is held as one (mixed.go), as
 // storedMaybe is a maybe's type: a use's own type is what the checks before
 // it narrowed it to.
 func (l *lowerer) storedUnknown(n *ast.Node) (ir.Type, bool) {
@@ -133,8 +148,8 @@ func (l *lowerer) storedUnknown(n *ast.Node) (ir.Type, bool) {
 	if sym == nil {
 		return ir.Invalid, false
 	}
-	if l.typeFromType(l.checker.GetTypeOfSymbol(sym)) == ir.Unknown {
-		return ir.Unknown, true
+	if t := l.typeFromType(l.checker.GetTypeOfSymbol(sym)); t.Kind == ir.KindUnknown {
+		return t, true // a mixed union's own type, which is an unknown's kind
 	}
 	return ir.Invalid, false
 }
@@ -243,7 +258,7 @@ func (l *lowerer) nullishCompare(n *ast.Node, op ast.Kind, left, right ir.Expr) 
 		l.failf(n, "comparing null or undefined with null or undefined is not supported yet")
 		return nil, true
 	}
-	if vt.Kind != ir.KindMaybe && vt != ir.Unknown { // an unknown is tested as it is (M6 plan D5)
+	if vt.Kind != ir.KindMaybe && vt.Kind != ir.KindUnknown { // an unknown is tested as it is (M6 plan D5)
 		value = &ir.Wrap{Value: value, Typ: ir.MaybeOf(vt), Span: value.ExprSpan()}
 	}
 	var test ir.Expr = &ir.IsEmpty{Value: value, Undefined: loose || empty == ir.Undefined, Null: loose || empty == ir.Null, Span: l.span(n)}
@@ -282,11 +297,11 @@ func (l *lowerer) maybeOperands(n *ast.Node, op ir.BinaryOp, left, right ir.Expr
 // or return nothing, where it returns undefined. Nested function literals
 // have their own results, and their own returns.
 func undefinedReturns(body []ir.Stmt, result ir.Type, span ir.Span) []ir.Stmt {
-	if result.Kind != ir.KindMaybe && result != ir.Unknown {
+	if result.Kind != ir.KindMaybe && result.Kind != ir.KindUnknown {
 		return body
 	}
 	undefined := func(span ir.Span) ir.Expr {
-		if result == ir.Unknown {
+		if result.Kind == ir.KindUnknown {
 			return &ir.Box{Value: &ir.UndefinedLit{Span: span}, Span: span}
 		}
 		return &ir.Empty{Typ: result, Span: span}

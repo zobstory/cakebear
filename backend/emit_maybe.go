@@ -53,7 +53,7 @@ func (e *emitter) maybe(x ir.Expr) string {
 		case !x.Undefined:
 			test = "IsNull"
 		}
-		if x.Value.ExprType() == ir.Unknown { // tested as it is (runtime/unknown.go)
+		if x.Value.ExprType().Kind == ir.KindUnknown { // tested as it is (runtime/unknown.go)
 			return fmt.Sprintf("%s.%sUnknown(%s)", rtPkg, test, e.expr(x.Value))
 		}
 		return e.operand(x.Value) + "." + test + "()"

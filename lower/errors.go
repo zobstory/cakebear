@@ -119,7 +119,7 @@ func (l *lowerer) catchClause(n *ast.Node) (*ir.Catch, bool) {
 	case name.Kind != ast.KindIdentifier:
 		l.failf(name, "destructuring what a catch binds is not supported yet; bind it to a name, and read what it holds after a check")
 		return nil, false
-	case l.typeOf(name) != ir.Unknown:
+	case l.typeOf(name).Kind != ir.KindUnknown:
 		l.failf(name, "a catch binding of type %s is not supported; leave it unannotated, or annotate it unknown, as strict TypeScript types it",
 			l.checker.TypeToString(l.checker.GetTypeAtLocation(name)))
 		return nil, false
@@ -234,7 +234,7 @@ func (l *lowerer) instanceOf(n *ast.Node) ir.Expr {
 		return nil
 	}
 	switch t := v.ExprType(); {
-	case t == ir.Unknown, t == ir.Error, t.Kind == ir.KindMaybe && *t.Elem == ir.Error:
+	case t.Kind == ir.KindUnknown, t == ir.Error, t.Kind == ir.KindMaybe && *t.Elem == ir.Error:
 	default:
 		l.failf(n, "instanceof on %s is not supported yet", aType(t))
 		return nil
@@ -272,7 +272,7 @@ func (l *lowerer) typeOfTest(n *ast.Node) (ir.Expr, bool) {
 	if v == nil {
 		return nil, true
 	}
-	if t := v.ExprType(); t != ir.Unknown {
+	if t := v.ExprType(); t.Kind != ir.KindUnknown {
 		// A maybe's tag is its state's, and a check of a value TypeScript
 		// already types is common defensive code: either is tested on the
 		// value boxed, as an unknown holds it, so it is evaluated once.
@@ -305,7 +305,7 @@ func (l *lowerer) never(n *ast.Node, v ir.Expr) bool {
 // anything holding one, is refused. An operand of `||` or `&&` has the whole's
 // slot, so it is left as it is, and the whole is boxed once.
 func (l *lowerer) boxed(n *ast.Node, v ir.Expr) ir.Expr {
-	if v.ExprType() == ir.Unknown || l.slotType(n) != ir.Unknown || awaited(n) || isLogical(outside(n)) {
+	if v.ExprType().Kind == ir.KindUnknown || l.slotType(n).Kind != ir.KindUnknown || awaited(n) || isLogical(outside(n)) {
 		return v
 	}
 	return l.box(n, v)
@@ -354,7 +354,7 @@ func (l *lowerer) box(n *ast.Node, v ir.Expr) ir.Expr {
 	if v == nil {
 		return nil // refused where it was lowered
 	}
-	if v.ExprType() == ir.Unknown {
+	if v.ExprType().Kind == ir.KindUnknown {
 		return v
 	}
 	v = asNumber(v)
@@ -390,7 +390,7 @@ func aType(t ir.Type) string {
 // mentionsUnknown reports whether t is an unknown, or a function type taking
 // or giving one.
 func mentionsUnknown(t ir.Type) bool {
-	if t == ir.Unknown {
+	if t.Kind == ir.KindUnknown {
 		return true
 	}
 	if t.Kind != ir.KindFunc || t.Sig == nil {
@@ -470,7 +470,7 @@ func (l *lowerer) unknownOperands(n *ast.Node, op ir.BinaryOp, left, right ir.Ex
 		return left, right, true
 	}
 	box := func(v ir.Expr) ir.Expr {
-		if v.ExprType() == ir.Unknown {
+		if v.ExprType().Kind == ir.KindUnknown {
 			return v
 		}
 		v = asNumber(v)
@@ -480,7 +480,7 @@ func (l *lowerer) unknownOperands(n *ast.Node, op ir.BinaryOp, left, right ir.Ex
 		}
 		return &ir.Box{Value: v, Span: v.ExprSpan()}
 	}
-	if left.ExprType() != ir.Unknown && right.ExprType() != ir.Unknown {
+	if left.ExprType().Kind != ir.KindUnknown && right.ExprType().Kind != ir.KindUnknown {
 		return left, right, true
 	}
 	if left, right = box(left), box(right); left == nil || right == nil {

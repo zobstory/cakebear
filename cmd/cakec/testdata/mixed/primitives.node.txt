@@ -1,0 +1,7 @@
+[ 'a:1', 'b:x' ]
+[ 's:a', 'n:3', 'b:true' ]
+3 [ 3 ] 3px
+5
+{ id: 7 } { id: 'k', width: '100%' } [{"id":7},{"id":"k","width":"100%"}]
+true true true 100% none
+[ 1, 'two', 3 ] 3 [ 2, 3, 6 ]

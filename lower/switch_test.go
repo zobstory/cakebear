@@ -86,8 +86,6 @@ func TestSwitchRefusals(t *testing.T) {
 	for _, tt := range []struct{ name, src, want string }{
 		{"a name of one clause used in another", "function f(n: number): number {\n  switch (n) {\n    case 1:\n      let q = 1;\n      return q;\n    case 2:\n      q = 2;\n      return q;\n  }\n  return 0;\n}\n",
 			"q is declared in one case of the switch and used in another, which is not supported yet: declare it before the switch"},
-		{"a discriminant of a union of primitives", "function f(v: string | number): number {\n  switch (v) {\n    case 1:\n      return 1;\n  }\n  return 0;\n}\n",
-			"a union of a string and a number is not supported yet"},
 	} {
 		_, errs := lowerProgram(t, tt.src)
 		if msgs := joinMsgs(errs); !strings.Contains(msgs, tt.want) {
