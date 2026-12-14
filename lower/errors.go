@@ -73,6 +73,9 @@ func (l *lowerer) throwStmt(n *ast.Node) []ir.Stmt {
 		return nil
 	}
 	v = asNumber(v)
+	if l.readonlyAsUnknown(n.AsThrowStatement().Expression, v) {
+		return nil // frozenflow.go: a catch binds it as an unknown
+	}
 	if t := v.ExprType(); t == ir.Base64 {
 		l.failf(n, "throwing a base64 is not supported yet; throw a string")
 		return nil
@@ -305,10 +308,11 @@ func (l *lowerer) never(n *ast.Node, v ir.Expr) bool {
 // anything holding one, is refused. An operand of `||` or `&&` has the whole's
 // slot, so it is left as it is, and the whole is boxed once.
 func (l *lowerer) boxed(n *ast.Node, v ir.Expr) ir.Expr {
-	if v.ExprType().Kind == ir.KindUnknown || l.slotType(n).Kind != ir.KindUnknown || awaited(n) || isLogical(outside(n)) {
+	slot := l.slotType(n)
+	if v.ExprType().Kind == ir.KindUnknown || slot.Kind != ir.KindUnknown || awaited(n) || isLogical(outside(n)) {
 		return v
 	}
-	return l.box(n, v)
+	return l.boxInto(n, v, slot)
 }
 
 // outside is what n is part of, past any parentheses around it.
@@ -349,11 +353,9 @@ func awaited(n *ast.Node) bool {
 	return p != nil && p.Kind == ast.KindAwaitExpression
 }
 
-// box is v, the value of n, as an unknown holds it, whatever n's slot.
-func (l *lowerer) box(n *ast.Node, v ir.Expr) ir.Expr {
-	if v == nil {
-		return nil // refused where it was lowered
-	}
+// boxValue is v, the value of n, as an unknown or a mixed union holds it,
+// whatever n's slot. box and boxInto are it, checked (frozenflow.go).
+func (l *lowerer) boxValue(n *ast.Node, v ir.Expr) ir.Expr {
 	if v.ExprType().Kind == ir.KindUnknown {
 		return v
 	}

@@ -48,5 +48,10 @@ func (e *emitter) promiseCall(x *ir.HostCall) (string, bool) {
 	if x.Op == ir.HostPromiseResolve && len(x.Args) == 0 {
 		args = append(args, "struct{}{}") // Promise.resolve(), a promise of nothing
 	}
+	if x.Op == ir.HostPromiseResolve && len(x.Args) == 1 && x.Args[0].ExprType().Kind == ir.KindUnknown {
+		// A boxed value is written as it is, which Go would infer the
+		// promise's type from: a promise of an unknown is named.
+		fn += "[any]"
+	}
 	return rtPkg + "." + fn + "(" + strings.Join(args, ", ") + ")", true
 }

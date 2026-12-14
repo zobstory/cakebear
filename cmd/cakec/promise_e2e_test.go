@@ -462,3 +462,24 @@ func TestPromiseFanOutUnderRace(t *testing.T) {
 		t.Errorf("the race detector found a race:\n%s", server.stderr.String())
 	}
 }
+
+// TestPromiseResolveIntoUnknown: Promise.resolve of a typed value in a
+// Promise<unknown>'s slot is a promise of an unknown. It reached go build
+// as a promise of the value's own type, and failed there (found in S2 step
+// 7).
+func TestPromiseResolveIntoUnknown(t *testing.T) {
+	t.Parallel()
+	const src = `export {};
+const xs: string[] = ["a"];
+const p: Promise<unknown> = Promise.resolve(1);
+const q: Promise<unknown> = Promise.resolve(xs);
+const r: Promise<unknown> = Promise.resolve({ a: 1 });
+console.log(await p);
+console.log(await q);
+console.log(await r);
+const v = await q;
+console.log(Array.isArray(v), typeof (await p) === "number");
+`
+	// What Node 24.18 printed (2026-12-13).
+	matchesNode(t, buildProgram(t, "resolve-unknown", src), "1\n[ 'a' ]\n{ a: 1 }\ntrue true\n", 3)
+}

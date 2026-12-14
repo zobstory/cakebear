@@ -570,9 +570,8 @@ more than the types say; a spread of a union's value (narrow it first), of
 `c && v` for a v that is no literal (write `...(c ? v : undefined)`), of an
 array, of a dictionary into an object or into a dictionary of another
 type, and one that would name a readonly value mutable. In a request
-handler, a table of functions created outside it, even a readonly one (a
-function's captures can change: step 7's), and a spread of a shared object
-that isn't frozen.
+handler, a table of functions created outside it that isn't frozen (step
+7, below), and a spread of a shared object that isn't frozen.
 
 Since S2 step 6b (`lower/mixed.go`, `backend/emit_mixed.go`,
 `backend/runtime/mixed.go`), mixed unions, a union whose members are of
@@ -609,7 +608,7 @@ different kinds:
 - the race rule: a const of a union of primitives is shared with a handler
   as a primitive's is. One that may hold an object, an array or a
   dictionary is an object to the rule: shared only frozen, each such
-  member readonly all the way down.
+  member readonly all the way down and the value built from literals.
 
 Refused by name: a function among the members (it is called by what it
 is); an Error, a promise, `Date`, `URL` and every other host value; a
@@ -627,6 +626,32 @@ one type); `JSON.stringify`'s space as a `string | number` not narrowed;
 a union with a string member first among `console.log`'s several
 arguments (Node would treat a string as a format); and a `filter` that
 narrows the array's elements.
+
+Since S2 step 7 (`lower/frozenflow.go`, `lower/racetable.go`), the race
+rule over S2's values (`docs/semantics.md`, "the handler race rule"):
+- a request handler or a spawned function reads a frozen const of any S2
+  kind: a dictionary (`Readonly<Record<string, V>>`), a tuple (`as const`
+  or `readonly [A, B]`), a union of objects with readonly members, a mixed
+  union, and loops over `Object.entries` of one, lists its keys, tests
+  `in`, destructures it and spreads it into an object of its own;
+- a frozen table of functions: a readonly dictionary, object, array or
+  tuple holding functions written in its initialiser (arrow functions,
+  function expressions, methods) or named there (a function declaration,
+  a const bound to a function literal), nested to any depth, `as const`
+  included. A handler calls through it, and is held to everything any
+  function in it touches.
+
+Refused by name: a dictionary, tuple, union or mixed union a handler
+would share that isn't frozen, read or written; a table whose function
+changes a `let` or uses an object that isn't frozen (the use of the
+table is refused, naming what it reaches); a table holding a function
+cakebear can't see into, one from a call, a parameter, a `let`, a
+conditional or another table's property; an object type with a method
+signature, `interface Svc { get(k: string): string }`, which isn't
+readonly (write `readonly get: (k: string) => string`); and a readonly
+value where a bare `unknown` is wanted, a variable, a parameter, a
+result, an element, a `throw`, at any depth of the slot (give the slot
+the value's type, or pass a copy).
 
 Names TypeScript allows and Go doesn't are escaped (`backend/mangle.go`):
 `$`, combining marks (an `é` written as `e` and U+0301), the joiners U+200C

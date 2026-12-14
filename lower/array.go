@@ -79,7 +79,7 @@ func (l *lowerer) arrayLit(n *ast.Node) ir.Expr {
 			// is held to the literal's own, boxed when that is unknown.
 			if v = l.exprOf(e); v != nil {
 				if v = into(v, *t.Elem); t.Elem.Kind == ir.KindUnknown {
-					v = l.box(e, v) // errors.go
+					v = l.boxInto(e, v, *t.Elem) // frozenflow.go
 				}
 			}
 		} else {

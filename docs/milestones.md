@@ -517,6 +517,77 @@ at step 6's end, and opened with its own measurement:
   dead code, a rule for a const of primitives that the frozen check
   already gives, which was removed.
 
+Step 7, the race rule over all of S2, is done (D5, done-check 11). It
+began as an attack: three batteries of programs (20 that try to change a
+frozen const through another name, 26 that share a mutable S2 value with
+a handler, 14 a handler should be allowed, then 39 over tables of
+functions and 26 over unknowns in every slot), built before and after.
+- **Every mutable S2 value was already refused.** A dictionary, a tuple,
+  a union of objects, a mixed union and a spread shared with a handler,
+  read or written, listed or destructured: all 26 were refused before
+  the step, by the rule M4 made for objects.
+- **A frozen const could be changed through an unknown: 14 of 20 built.**
+  `const u: unknown = cfg.tags; (u as string[]).push("x")` and its forms
+  (a parameter, a result, an element, a `throw` caught, a cast, a mixed
+  union on the way) each compiled, since an unknown is cast back by what
+  the value is. A readonly value is now refused where it would fill a
+  bare unknown (`readonlyAsUnknown`, `anyReadonly`), at `box`, at
+  `throw`, and at any depth of a slot through `readonlyFlow`
+  (`unknownFlow`): a function's result, an array of a mixed union used
+  as an `unknown[]`, a spread into a property typed unknown. A mixed
+  union's slot is no such box (`boxInto`): its members have types, which
+  `mixedFlow` pairs. The cost, accepted: a function of the program's own
+  taking an `unknown` can't be given a readonly value.
+- **A hole step 6b left:** a const of a mixed union made by a call
+  counted as frozen, `fresh` not taking a mixed union for an aggregate.
+- **Tables of functions.** `deepReadonly` no longer refuses a function;
+  `fresh` holds each function in the initialiser to one the rule sees
+  into (`freshFunc`, `seenInto`); and the race checker registers such a
+  const as a callable whose body is its initialiser (`collectTable`,
+  `bodyOf`), so the existing summary, `scan` and `propagate`, gives what
+  using it touches. Reading the table counts as calling it: a function
+  taken from it can't be followed. A table naming its own members, or
+  another table, needed nothing more.
+- **Left refused**, each by name: a table holding a function from a
+  call, a parameter, a `let`, a conditional or another table's property;
+  an object type with a method signature, which isn't readonly (`readonly
+  get: (k: string) => string` is); a readonly value passed to the
+  program's own `unknown` parameter.
+- **Three bugs found, older than the step.** A dictionary of a union's
+  members read into a const and tested, `const page = pages[name]; page ?
+  … : …`, stopped the program on a missing key where Node gives
+  undefined: the read was a narrowing of the union, which the test
+  didn't see under (`narrowedUnion`, step 4's). `Promise.resolve(v)` in
+  a `Promise<unknown>`'s slot reached `go build` as a promise of v's own
+  type and failed there (S1 step 4's): the emitter now names the
+  promise's type. And a function literal returning a readonly value into
+  a slot whose result is unknown was boxed unchecked.
+- **A limit met, not changed:** a table of handlers read into a const,
+  `const h = table[k]; if (h) …`, stops the program on a missing key at
+  the declaration (step 6's accepted difference), so the reference
+  server tests `k in table` first. It is the idiom for such a table, and
+  a candidate for step 8.
+- **Tests.** `TestFrozenTablesMatchNode` runs `testdata/race/tables.ts`
+  against Node's output; `TestS2ValuesInHandlersUnderRace` serves 200
+  requests, 8 at a time, from a race build, a handler reading frozen
+  consts of every S2 kind (a dictionary of a union, of numbers and of a
+  mixed union, tuples, a table of handlers, an object with a method, an
+  array of functions, a spread) and writing a dictionary of its own,
+  each reply as Node's and no race; `TestS2RaceBuildRefusals`;
+  `TestPromiseResolveIntoUnknown`; in `lower/`,
+  `TestFrozenS2ValuesAreShared` (15 forms), `TestSharedS2ValuesAreRefused`
+  (26), `TestSpawnSeesIntoATable` and `TestReadonlyAsUnknown` (21
+  refused, 9 allowed). 38 mutations stand, one per run: 37 turned their
+  own assertion red, and one survives, the spread's own check of a
+  property typed unknown, which the flow check over the whole literal
+  covers first. Seven survived at first: four showed code that guarded
+  nothing (a second check of a mixed union going into an unknown, a
+  promise case no value reaches, a test for a const where a let is
+  refused before it, and a count of a mixed union's object members no
+  result depended on), which was removed; two showed tests TypeScript
+  had narrowed out of testing a union at all, rewritten over parameters;
+  and one mutation didn't build, and was red once it did.
+
 ## S1, talking to services (2026-11-11 to 2026-12-11)
 
 S1's scope is in `CLAUDE.md`, "Current phase".

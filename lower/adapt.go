@@ -71,7 +71,7 @@ func (l *lowerer) fitField(n *ast.Node, v ir.Expr, t ir.Type) ir.Expr {
 	}
 	switch got := v.ExprType(); {
 	case t.Kind == ir.KindUnknown:
-		return l.box(n, v) // errors.go
+		return l.boxInto(n, v, t) // frozenflow.go
 	case got.Kind == ir.KindFunc && t.Kind == ir.KindFunc:
 		return l.adapt(n, v, t)
 	case got.Kind == ir.KindObject && t.Kind == ir.KindObject:

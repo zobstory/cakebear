@@ -131,8 +131,8 @@ func narrowedUnion(read ir.Expr, use ir.Type, span ir.Span) (ir.Expr, bool) {
 	switch {
 	case t.Kind == ir.KindUnion && !use.Equal(t) && t.Union.Holds(use):
 		return &ir.Narrow{Value: read, Typ: use, Span: span}, true
-	case t.Kind != ir.KindMaybe || t.Elem.Kind != ir.KindUnion:
-		return nil, false
+	case t.Kind != ir.KindMaybe || t.Elem.Kind != ir.KindUnion || use.Equal(*t.Elem):
+		return nil, false // the whole union is the maybe's own read, which a test sees under (tested)
 	case t.Elem.Union.Holds(use):
 		return &ir.Narrow{Value: &ir.Unwrap{Value: read, Typ: *t.Elem, Span: span}, Typ: use, Span: span}, true
 	case use.Kind == ir.KindMaybe && !use.Equal(t) && t.Elem.Union.Holds(*use.Elem):

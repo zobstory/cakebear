@@ -1,0 +1,5 @@
+[ 'page Home', 'page', 'page Home', '{"page":"page Home"}' ]
+[ 'to home', 'redirect', 'to home', '{"page":"to home"}' ]
+[ 'missing', 'missing', 'missing', '{"page":null}' ]
+[Ab],[AB],[ab],[<Ab>],[AB!]
+9 deep 1 false

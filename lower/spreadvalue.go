@@ -289,7 +289,7 @@ func (l *lowerer) copied(p *ast.Node, v *ir.FieldGet, slot ir.Type) ir.Expr {
 	case out.ExprType().Equal(slot):
 		return out
 	case slot.Kind == ir.KindUnknown:
-		return l.box(p, out) // errors.go
+		return l.boxInto(p, out, slot) // frozenflow.go
 	}
 	shape := v.Object.ExprType().Shape
 	l.failf(p, "a spread of %s is not supported here yet: its property %s, %s, can't be %s", aType(ir.ObjectOf(shape)), shape.Fields[v.Field].Name, aType(v.Typ), aType(slot))

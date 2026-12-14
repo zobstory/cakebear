@@ -259,8 +259,8 @@ func TestFunctionBuildRefusals(t *testing.T) {
 	for _, tt := range []struct{ name, src, want string }{
 		{"this in a method", "const counter = { n: 0, inc() { this.n = this.n + 1; return this.n; } };\nconsole.log(counter.inc());\n",
 			"`this` is not supported yet: nothing has a receiver in cakebear yet (classes are S5's); in a method of an object literal, name the object instead"},
-		{"a table of functions shared by a handler", handler("const routes: Readonly<Record<string, () => string>> = { a: () => \"a\" };", "res.end(routes.a());"),
-			"can't use `routes`, an object created outside it"},
+		{"a table of functions shared by a handler", handler("let hits = 0;\nconst routes: Readonly<Record<string, () => string>> = { a: () => {\n  hits++;\n  return \"a\";\n} };", "res.end(routes.a());"),
+			"can't use `routes`, which changes `hits`, shared by them all"},
 		{"a spread of a shared object in a handler", handler("const state: { inner: { hits: number } } = { inner: { hits: 0 } };", "const mine = { ...state };\n  mine.inner.hits = mine.inner.hits + 1;\n  res.end(String(mine.inner.hits));"),
 			"this handler runs on many requests at once, so it can't use `state`"},
 		{"a frozen object spread into a mutable type", handler("const frozen: { readonly inner: { readonly hits: number } } = { inner: { hits: 0 } };", "const mine: { inner: { hits: number } } = { ...frozen };\n  mine.inner.hits = 1;\n  res.end(String(mine.inner.hits));"),

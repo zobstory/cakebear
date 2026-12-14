@@ -182,10 +182,43 @@ from literals or other frozen consts, so nothing anywhere holds a mutable
 reference to any of it. TypeScript refuses writes through it. TypeScript
 does let a readonly property flow into a mutable one, though, which would
 make such a reference, so lowering refuses that flow (`readonlyFlow`),
-wherever a value fills a slot. A function, a promise or a host value inside
-makes a const not frozen: what it captures or stands for can change. An
-unknown doesn't either, since it may hold an object that can. An Error
-does, since it never changes once made (M6 step 5).
+wherever a value fills a slot. A promise or a host value inside makes a
+const not frozen: what it stands for can change. An unknown doesn't
+either, since it may hold an object that can. An Error does, since it
+never changes once made (M6 step 5).
+
+S2's values are held to the same rule (S2 step 7, `lower/frozenflow.go`,
+`lower/racetable.go`): a dictionary, a tuple, a union of objects and a
+mixed union that may hold an object are each an object to it, shared only
+frozen. Three things were added for them:
+- **A table of functions can be frozen.** A const whose type is readonly
+  all the way down may hold functions, where each is one the rule sees
+  into: an arrow function, a function expression or a method written in
+  the initialiser, or the name of a function declaration or of a const
+  bound to a function literal. To the rule such a const is a callable
+  whose body is its whole initialiser, so using it, calling through it or
+  only reading it, counts as calling every function in it: "can't use
+  `routes`, which changes `hits`, shared by them all". A function from a
+  call, a parameter, a `let`, a conditional or another table's property is
+  one it can't see into, and the const isn't frozen, saying which.
+- **A readonly value can't be held as an unknown.** An unknown is cast
+  back by what the value is, to any type that fits it, a mutable one
+  included, so `const u: unknown = cfg.tags; (u as string[]).push("x")`
+  would change a frozen const. A value whose type is readonly anywhere, a
+  `ReadonlyArray`, a readonly tuple or dictionary, or an object with a
+  readonly property at any depth, is refused where it would fill a bare
+  unknown: a variable, a parameter, a result, an element, a property, a
+  cast, a `throw` or a rejection, and at any depth of a slot, such as a
+  function's result or an array's elements. Printing it, `JSON.stringify`
+  of it and passing it to a library's `any` are no such slot. The cost is
+  that a function of the program's own taking an `unknown` can't be given
+  a readonly value: give the parameter the value's type, or pass a copy.
+- **A mixed union's members are paired.** `readonlyFlow` holds each thing
+  a mixed union may be to the member of its type on the other side, in a
+  slot and in a cast between two unions, so a readonly member can't become
+  a mutable one. And a const of a mixed union that may hold an object is
+  frozen only when its initialiser is built from literals, as an object's
+  is: step 6b counted one made by a call as frozen.
 
 M2 hit this invariant first, with promises. A `Promise` settles, so it is
 mutable state like any object. Lowering therefore refuses a handler that

@@ -117,7 +117,7 @@ func fillArgs(args []ir.Expr, params []ir.Type, span ir.Span) []ir.Expr {
 func (l *lowerer) boxedArgs(nodes []*ast.Node, args []ir.Expr, params []ir.Type) bool {
 	for i, pt := range params {
 		if pt.Kind == ir.KindUnknown && i < len(nodes) && i < len(args) {
-			if args[i] = l.box(nodes[i], args[i]); args[i] == nil { // errors.go
+			if args[i] = l.boxInto(nodes[i], args[i], pt); args[i] == nil { // frozenflow.go
 				return false
 			}
 		}

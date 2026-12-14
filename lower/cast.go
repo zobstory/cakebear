@@ -32,8 +32,13 @@ func (l *lowerer) cast(n *ast.Node) ir.Expr {
 		l.failf(n, "a cast to a type the backend cannot represent yet%s", l.reason())
 		return nil
 	case target.Kind == ir.KindUnknown && target.Mixed == nil:
-		return l.box(n, v)
+		return l.box(n.Expression(), v)
 	case target.Mixed != nil && target.Mixed.Holds(v.ExprType()):
+		src, dst := l.checker.GetTypeAtLocation(n.Expression()), l.checker.GetTypeAtLocation(n)
+		if why := l.readonlyFlow(src, dst, nil); why != "" {
+			l.failReadonlyFlow(n, src, dst, why)
+			return nil
+		}
 		return into(v, target) // a member, or a union of some: as it is
 	case target.Mixed != nil && v.ExprType().Kind != ir.KindUnknown:
 		l.failf(n, "a cast of %s to %s, which it is no member of, is not supported", aType(v.ExprType()), target)
