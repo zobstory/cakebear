@@ -27,10 +27,14 @@ import (
 //     made by a cast and by a function, and cast from JSON;
 //   - casts: one that drops undefined or null, to the same shape under
 //     another name, from a member to its union and back, to fewer members,
-//     of a maybe, to and from readonly, and those Node erases already.
+//     of a maybe, to and from readonly, and those Node erases already;
+//   - satisfies (step 8): a literal checked by `satisfies` keeps its own
+//     type: a shape where the type satisfied is a dictionary, a required
+//     property where its is optional (the re-measurement found both
+//     failing as invalid IR).
 func TestIntersectionsMatchNode(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{"intersections", "brands", "casts"} {
+	for _, name := range []string{"intersections", "brands", "casts", "satisfies"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			read := func(file string) string {

@@ -296,8 +296,8 @@ func (l *lowerer) heldMissing(sym *ast.Symbol) (ir.Type, bool) {
 	}
 	recv := init.Expression()
 	t := l.typeFromTypeQuiet(l.checker.GetTypeAtLocation(recv))
-	if t.Kind != ir.KindDict || t.Elem.Kind == ir.KindMaybe || t.Elem.Kind == ir.KindUnknown || t.Elem.Kind == ir.KindFunc {
-		return ir.Invalid, false // a function is called by its name, which a maybe has none to call by
+	if t.Kind != ir.KindDict || t.Elem.Kind == ir.KindMaybe || t.Elem.Kind == ir.KindUnknown {
+		return ir.Invalid, false
 	}
 	if !l.typeFromTypeQuiet(l.checker.GetTypeAtLocation(init)).Equal(*t.Elem) {
 		return ir.Invalid, false // typed V | undefined: a maybe as any other

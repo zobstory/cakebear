@@ -1,0 +1,11 @@
+a B
+{ light: 'c' } {"light":"c"}
+d 1 ar,en
+h,j
+l
+x 2
+dark
+true { light: 'm' }
+{ light: 'n' }
+{ ar: { light: 'o' }, fr: { light: 'p', dark: 'q' } }
+2 0

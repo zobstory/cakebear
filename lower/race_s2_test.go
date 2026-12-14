@@ -68,6 +68,8 @@ func TestSharedS2ValuesAreRefused(t *testing.T) {
 		{"a mixed union from a call", "type M = string | { readonly n: number };\nfunction mk(): M {\n  return { n: 1 };\n}\nconst m: M = mk();\n", "  if (typeof m === \"string\") {\n    res.end(m);\n  }",
 			"it holds a value from a call expression"},
 		{"a table whose function changes a let", obj + "const t: O = { go: " + bump + " };\n", "  res.end(t.go());", "can't use `t`, " + changes},
+		{"a table's function held by a name", "let hits = 0;\nconst t: Readonly<Record<string, () => string>> = { a: " + bump + " };\n", "  const f = t.a;\n  res.end(f ? f() : \"\");", "can't use `t`, " + changes},
+		{"a name outside that may hold a function", "function mk(): (() => string) | undefined {\n  return undefined;\n}\nconst f: (() => string) | undefined = mk();\n", "  res.end(f ? f() : \"\");", "can't use `f`, which may hold a function"},
 		{"a table only read from", obj + "const t: O = { go: " + bump + " };\n", "  const f = t.go;\n  res.end(\"\");", "can't use `t`, " + changes},
 		{"a method that changes a let", obj + "const t: O = { go() {\n  hits++;\n  return \"x\";\n} };\n", "  res.end(t.go());", "can't use `t`, " + changes},
 		{"a function expression that does", obj + "const t: O = { go: function () {\n  hits++;\n  return \"x\";\n} };\n", "  res.end(t.go());", "can't use `t`, " + changes},

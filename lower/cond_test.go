@@ -200,8 +200,6 @@ func TestCondRefusals(t *testing.T) {
 	for _, tt := range []struct{ name, src, want string }{
 		{"??= as a value", getters + "let z: number | undefined = num();\nconst y: number = (z ??= 1);\n", "??= used as a value is not supported yet"},
 		{"??= on a call's field", getters + "function bee(): B {\n  return { c: 1, s: null };\n}\nbee().s ??= \"x\";\n", "??= on anything but a variable's name"},
-		{"an optional call", "function get(): (() => number) | undefined {\n  return undefined;\n}\nconst f: (() => number) | undefined = get();\nconst n: number | undefined = f?.();\n",
-			"calling a function that may be null or undefined is not supported yet"},
 		{"||=", getters + "let z: number | undefined = num();\nz ||= 1;\n", "not supported yet"},
 	} {
 		_, errs := lowerProgram(t, tt.src)

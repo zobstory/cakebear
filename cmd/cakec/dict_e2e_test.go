@@ -64,8 +64,8 @@ func TestDictionaryMissingKeyUsedAsAValue(t *testing.T) {
 			"cakebear: ages[…] is undefined: the key isn't there, and the program uses the value as one that is (Node carries on with undefined)"},
 		{"an inherited name", `"toString"`, "const v = ages[key()];\nconsole.log(v === undefined);\n", 2,
 			"cakebear: toString is what every object inherits from Object.prototype, which a dictionary's value can't hold"},
-		{"a function held in a const", `"triple"`, "const fns: Record<string, (n: number) => number> = { double: (n: number): number => n * 2 };\nconst h = fns[key()];\nconsole.log(h(2));\n", 2,
-			"cakebear: fns[…] is undefined: the key isn't there"},
+		{"a function held in a const", `"triple"`, "const fns: Record<string, (n: number) => number> = { double: (n: number): number => n * 2 };\nconst h = fns[key()];\nconsole.log(h(2));\n", 1,
+			"[TypeError: h is not a function]"}, // as Node, since S2 step 8: the const holds the read's undefined
 		{"a member of it", `"bob"`, "console.log(ages[key()].toFixed(1));\n", 1,
 			"[TypeError: Cannot read properties of undefined (reading 'toFixed')]"},
 		{"present", `"ann"`, "const n: number = ages[key()] + 1;\nconsole.log(n);\n", 0, ""},

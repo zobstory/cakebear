@@ -1,0 +1,22 @@
+double 2 | double 4 | double 6 | double 8
+square 1 | square 4 | square 9 | square 16
+no cube | no cube | no cube | no cube
+saw 1
+saw 1
+saw 2
+saw 2
+3
+7
+a: done
+b: nothing to do
+square 36, nothing
+square 49
+true
+double 16
+the argument ran
+double 18
+the argument ran
+true h is not a function
+slow gave 11
+no job fast
+/a /b 1 keys

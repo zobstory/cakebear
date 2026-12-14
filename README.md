@@ -402,6 +402,65 @@ HTTP/1.1 504 Gateway Timeout
 `process.env`. Node runs the same sources (`node src/main.ts`), and
 cakebear's tests hold 27 replies to Node's, from a race-detector build too.
 
+## Modelling data
+
+[`examples/status-board`](examples/status-board) asks each of a company's
+services how it is, all at once, and answers with what it found. It is
+written with the types a server models its data in: lookup tables, tagged
+unions, tuples.
+
+```ts
+// src/services.ts: a frozen table, which every request may read
+export const services: Readonly<Record<string, Service>> = {
+  auth: { path: "/svc/auth", owner: "identity", critical: true },
+  billing: { path: "/svc/billing", owner: "payments", critical: true },
+  // …
+};
+
+export type Status = Up | Degraded | Down; // told apart by `state`
+
+export async function check(name: string, signal: AbortSignal): Promise<Status> {
+  const r = await fetch(new URL(services[name].path, upstream), { headers: { accept: "application/json" }, signal: signal });
+  if (!r.ok) {
+    throw new Error(`${name} answered ${r.status}`);
+  }
+  const status: Status = await r.json(); // checked: `state` names the member
+  return status;
+}
+
+// src/board.ts
+const outcomes = await Promise.allSettled(names.map((name: string): Promise<Status> => check(name, signal)));
+const counts: Record<string, number> = {};
+// …
+switch (outcome.status) {
+  case "fulfilled": // … switch (outcome.value.state) { case "up": …
+  case "rejected":
+    return { name: name, state: "unknown", detail: why(outcome.reason) };
+}
+// …
+counts[r.state] = (counts[r.state] ?? 0) + 1;
+for (const [state, n] of Object.entries(counts)) {
+  summary.push(`${n} ${state}`);
+}
+```
+
+The routes are a table too, a readonly dictionary whose entries hold each
+route's settings and the function that answers it. A handler may call
+through it because the table is frozen and its functions are written in it,
+so the race rule sees what each one touches.
+
+```console
+$ cakec build -p examples/status-board/upstream && examples/status-board/upstream/bin/upstream &
+$ cakec build -p examples/status-board && examples/status-board/bin/server
+listening on http://localhost:3000
+$ curl 'localhost:3000/board?owner=growth'
+{"overall":"up","summary":"1 unknown, 1 up","counts":{"unknown":1,"up":1},"slowest":["export",3],"services":[{"name":"mail","state":"unknown","detail":"mail answered 500"},{"state":"up","latencyMs":3,"version":"0.9.0-β","name":"export"}],"notes":["mail is unknown: mail answered 500","export is up (0.9.0-β, 3 ms)"]}
+```
+
+One service of the stub answers 500, one answers HTML, one takes longer than
+the deadline, and the board still answers. Node runs the same sources, and
+cakebear's tests hold 37 replies to Node's, from a race-detector build too.
+
 ## Parallel work: `spawn`
 
 `spawn` is Go's `go` for TypeScript. It runs a function on its own goroutine,
@@ -473,17 +532,27 @@ Supported today:
   a typed slot); `Promise.all`, also as `const [a, b] = await
   Promise.all([…])`, `race`, `resolve` and `reject`; `URL` and
   `URLSearchParams`, on the URL Standard's parser; `process.env`, read-only;
-  and a project with `@types/node`.
+  and a project with `@types/node`;
+- **object types**: dictionaries (`Record<string, V>` and index
+  signatures) with keys in V8's order, `Object.keys`, `values`, `entries`,
+  `fromEntries` and `hasOwn`; tuples, `as const` and array destructuring;
+  unions of objects narrowed by a tag, `in` or a type guard, and `switch`;
+  mixed unions such as `string | number` and `string | string[]`, narrowed
+  by `typeof` and `Array.isArray`; intersections of your own object types
+  and brands on primitives; `as` and `satisfies` between types; a function
+  in a property, a dictionary or an array, called through it, and method
+  signatures; an object spread into a known shape; `Promise.allSettled`;
+  JSON cast into any of them, checked; and frozen tables of them, functions
+  included, which a request handler may read and call through.
 
-Not yet: other
-unions, classes (an Error class of your own too), generics, RegExp,
-`any`, mixed-type `+` (a template literal does it), `var`, loose equality but
-`== null`, imports from anything but `node:http` and the program's own
-modules, `import * as` a module of your own, exporting a `let`, a dynamic
-`import()`, rest parameters, bitwise operators, `.then`, `.catch`, `.finally`,
-`Promise.allSettled`, `AbortController`, request and response bodies as bytes
-or streams, and the standard library's other globals (`Math`, `Date`,
-`setInterval`, …).
+Not yet: classes (an Error class of your own too), generics, `enum`, `this`,
+RegExp, `Map` and `Set`, `any`, mixed-type `+` (a template literal does it),
+`var`, `for…in`, loose equality but `== null`, imports from anything but
+`node:http` and the program's own modules, `import * as` a module of your
+own, exporting a `let`, a dynamic `import()`, rest parameters, bitwise
+operators, `.then`, `.catch`, `.finally`, `Promise.any`, `AbortController`,
+request and response bodies as bytes or streams, and the standard library's
+other globals (`Math`, `Date`, `setInterval`, …).
 
 Programs are compared against Node for behavioural equivalence, down to
 `console.log(-0)` and `1e-7`, with one deliberate exception: request handlers
