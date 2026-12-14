@@ -208,8 +208,7 @@ func TestSpreadRefusals(t *testing.T) {
 	t.Parallel()
 
 	for _, tt := range []struct{ name, src, want string }{
-		{"a plain spread", spreadSrc + "const o: Opts = { a: 1 };\nconst p: Opts = { ...o };\n", "but for a conditional spread of literals"},
-		{"a spread of a variable", spreadSrc + "const l: Opts = { a: 1 };\nconst p: Opts = { a: 2, ...(c && l) };\n", "but for a conditional spread of literals"},
+		{"a spread of a variable", spreadSrc + "const l: Opts = { a: 1 };\nconst p: Opts = { a: 2, ...(c && l) };\n", "write ...(c ? v : undefined)"},
 		{"a key set twice", spreadSrc + "const p: Opts = { a: 1, label: \"a\", ...(c && { label: \"b\" }) };\n", "a property set by a spread and elsewhere in the same literal, label"},
 		{"a spread whose test always holds", spreadSrc + "const q = { a: 1, ...(true && { k: \"x\" }) };\n", "a spread whose test always holds, setting k"},
 		{"a spread in a spread", spreadSrc + "const p: Opts = { a: 1, ...(c && { ...(c && { label: \"x\" }) }) };\n", "a spread inside a spread literal"},

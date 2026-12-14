@@ -117,25 +117,15 @@ func alwaysSet(items []literalItem, i int) bool {
 // conditionalSpread lowers p, `...(c && { … })` or `...(c ? { … } : { … })`,
 // whose literals' properties are the outer literal's, of shape.
 func (l *lowerer) conditionalSpread(p *ast.Node, shape *ir.Shape) (literalItem, bool) {
-	e := ast.SkipParentheses(p.AsSpreadAssignment().Expression)
-	var test, then, els *ast.Node
-	switch {
-	case e.Kind == ast.KindBinaryExpression && e.AsBinaryExpression().OperatorToken.Kind == ast.KindAmpersandAmpersandToken:
-		test, then = e.AsBinaryExpression().Left, ast.SkipParentheses(e.AsBinaryExpression().Right)
-	case e.Kind == ast.KindConditionalExpression:
-		c := e.AsConditionalExpression()
-		test, then, els = c.Condition, ast.SkipParentheses(c.WhenTrue), ast.SkipParentheses(c.WhenFalse)
-	}
-	literal := func(n *ast.Node) bool { return n == nil || n.Kind == ast.KindObjectLiteralExpression }
-	if test == nil || !literal(then) || !literal(els) {
-		l.failf(p, "spreading into an object literal is not supported yet, but for a conditional spread of literals: ...(c && { k: v }) or ...(c ? { k: v } : {})")
+	test, then, els, ok := conditionalForm(p) // spreadvalue.go
+	if !ok {
+		l.failf(p, "a spread inside a conditional spread's literal, or of other than literals there, is not supported yet")
 		return literalItem{}, false
 	}
 	item := literalItem{test: l.truthy(test)}
 	if item.test == nil {
 		return literalItem{}, false
 	}
-	var ok bool
 	if item.then, ok = l.spreadFields(then, shape); !ok {
 		return literalItem{}, false
 	}

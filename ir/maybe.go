@@ -75,6 +75,9 @@ type IsEmpty struct {
 // Cond is `Test ? Then : Else`: Test, then one of the two, and only that one
 // (D5). `x ?? d` is a Cond on x being empty, and `a?.b` one on a, with the
 // rest of the chain inside it.
+//
+// A void Cond may have no Else: `f?.(x)` whose call gives nothing, which
+// calls f where there is one and otherwise does nothing (S2 plan D9).
 type Cond struct {
 	Test Expr // a boolean
 	Then Expr
@@ -167,6 +170,11 @@ func checkMaybeNode(node any) error {
 		switch {
 		case n.Test.ExprType() != Boolean:
 			return fmt.Errorf("a conditional testing a %s", n.Test.ExprType())
+		case n.Else == nil:
+			// `f?.()` as a statement: f called, or nothing done.
+			if n.Typ != Void || n.Then.ExprType() != Void {
+				return fmt.Errorf("a %s conditional with no else", n.Typ)
+			}
 		case !n.Then.ExprType().Equal(n.Typ), !n.Else.ExprType().Equal(n.Typ):
 			return fmt.Errorf("a %s conditional choosing between a %s and a %s", n.Typ, n.Then.ExprType(), n.Else.ExprType())
 		}

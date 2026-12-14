@@ -210,7 +210,6 @@ func TestClosureRefusals(t *testing.T) {
 			"this function returns a type the backend cannot represent yet"},
 		{"unrepresentable param", "function take(f: (x: null) => void): void {}\ntake((x) => {});\n",
 			"parameter x has a type the backend cannot represent yet"},
-		{"call an expression", "const one: number = ((x: number): number => x)(1);\n", "only calls to a function by name are supported yet"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

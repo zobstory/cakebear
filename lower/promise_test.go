@@ -12,7 +12,7 @@ func TestPromiseRefusals(t *testing.T) {
 	t.Parallel()
 	const fns = "async function n(): Promise<number> {\n  return 1;\n}\nasync function s(): Promise<string> {\n  return \"s\";\n}\n"
 	for _, tt := range []struct{ name, src, want string }{
-		{"rejecting with what lowering refuses", "function f(): Promise<number> {\n  return Promise.reject(Math.random());\n}\n", "only calls to a function by name are supported yet"},
+		{"rejecting with what lowering refuses", "function f(): Promise<number> {\n  return Promise.reject(Math.random());\n}\n", "a call of Math.random, which is declared outside the program, is not supported yet"},
 		{"any", "const p = Promise.any([n()]);\n", "Promise.any is not supported yet"},
 		{"then", "n().then((v) => {});\n", "promise methods such as .then are not supported yet"},
 		{"catch", "n().catch(() => {});\n", "promise methods such as .catch are not supported yet"},

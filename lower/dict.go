@@ -2,6 +2,7 @@ package lower
 
 import (
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/zobstory/cakebear/internal/ast"
@@ -183,36 +184,47 @@ func (l *lowerer) dictHas(n *ast.Node, b *ast.BinaryExpression) ir.Expr {
 // Its keys are any the source writes, computed ones too, in the order
 // written, which the dictionary lists as V8 does.
 func (l *lowerer) dictLit(n *ast.Node, t ir.Type) ir.Expr {
+	props := n.AsObjectLiteralExpression().Properties.Nodes
+	if slices.ContainsFunc(props, func(p *ast.Node) bool { return p.Kind == ast.KindSpreadAssignment }) {
+		return l.spreadObject(n, t, props) // spreadvalue.go
+	}
 	out := &ir.DictLit{Typ: t, Span: l.span(n)}
-	for _, p := range n.AsObjectLiteralExpression().Properties.Nodes {
-		var key, value ir.Expr
-		switch p.Kind {
-		case ast.KindPropertyAssignment:
-			if key = l.dictLitKey(p.Name()); key == nil {
-				return nil
-			}
-			init := p.AsPropertyAssignment().Initializer
-			value = l.dictValue(init, l.expr(init), t)
-		case ast.KindShorthandPropertyAssignment:
-			// `{ __proto__ }` is a key of that name, as Node makes it.
-			key = &ir.StringLit{Value: p.Name().Text(), Span: l.span(p.Name())}
-			value = l.dictValue(p, l.shorthand(p), t)
-		case ast.KindSpreadAssignment:
-			l.failf(p, "a spread in a dictionary's literal is not supported yet")
-			return nil
-		case ast.KindMethodDeclaration:
-			l.failf(p, "a method in an object literal is not supported yet; use a property holding an arrow function")
-			return nil
-		default:
-			l.failf(p, "%s in an object literal is not supported yet", describeKind(p.Kind))
-			return nil
-		}
-		if value == nil {
+	for _, p := range props {
+		key, value, ok := l.dictEntry(p, t)
+		if !ok {
 			return nil
 		}
 		out.Entries = append(out.Entries, ir.DictEntry{Key: key, Value: value, Span: l.span(p)})
 	}
 	return out
+}
+
+// dictEntry lowers p, a property of a literal of t, a dictionary: its key
+// and its value.
+func (l *lowerer) dictEntry(p *ast.Node, t ir.Type) (key, value ir.Expr, ok bool) {
+	switch p.Kind {
+	case ast.KindPropertyAssignment:
+		if key = l.dictLitKey(p.Name()); key == nil {
+			return nil, nil, false
+		}
+		init := p.AsPropertyAssignment().Initializer
+		value = l.dictValue(init, l.expr(init), t)
+	case ast.KindShorthandPropertyAssignment:
+		// `{ __proto__ }` is a key of that name, as Node makes it.
+		key = &ir.StringLit{Value: p.Name().Text(), Span: l.span(p.Name())}
+		value = l.dictValue(p, l.shorthand(p), t)
+	case ast.KindMethodDeclaration:
+		if key = l.dictLitKey(p.Name()); key == nil {
+			return nil, nil, false
+		}
+		if value = l.method(p, *t.Elem); value != nil { // callvalue.go
+			value = l.dictValue(p, value, t)
+		}
+	default:
+		l.failf(p, "%s in an object literal is not supported yet", describeKind(p.Kind))
+		return nil, nil, false
+	}
+	return key, value, value != nil
 }
 
 // dictLitKey lowers the key a dictionary's literal writes: a name, a

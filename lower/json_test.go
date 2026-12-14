@@ -67,9 +67,7 @@ func TestJSONRefusals(t *testing.T) {
 		{"a replacer array", "const o: { a: number } = { a: 1 };\nconst s: string = JSON.stringify(o, [\"a\"]);\n", "a replacer is not supported yet"},
 		{"a function", "const f = (): number => 1;\nconst s: string = JSON.stringify(f);\n",
 			"JSON.stringify of a function is not supported yet: Node gives undefined"},
-		{"an object holding a function", "const o: { f: () => number } = { f: (): number => 1 };\nconst s: string = JSON.stringify(o);\n",
-			"JSON.stringify cannot serialise a { f: () => number } yet: it holds a function"},
-		{"an array of functions", "const fs: (() => number)[] = [(): number => 1];\nconst s: string = JSON.stringify(fs);\n", "it holds a function"},
+		{"an optional function", "const o: { f?: () => number } = {};\nconst s = JSON.stringify(o.f);\n", "it holds a function, which JSON would leave out"},
 		{"a promise", "const p: Promise<number> = new Promise((resolve) => {\n  resolve(1);\n});\nconst s: string = JSON.stringify(p);\n",
 			"JSON.stringify cannot serialise a promise yet"},
 		{"a request", "import { createServer } from \"node:http\";\ncreateServer((req, res) => {\n  res.end(JSON.stringify(req));\n});\n",
@@ -99,8 +97,7 @@ func TestJSONRefusals(t *testing.T) {
 }
 
 // TestJSONInAHandler: the live test's pattern, a handler serialising an
-// object it builds itself, is fine, and a program's own JSON is no longer
-// JSON: calling a member of it is an ordinary (here unsupported) call.
+// object it builds itself, is fine.
 func TestJSONInAHandler(t *testing.T) {
 	t.Parallel()
 
@@ -113,8 +110,6 @@ createServer((req, res) => {
   res.end(JSON.stringify(page(req.url), null, 2));
 }).listen(3000);
 `)
-	_, errs := lowerSource(t, "export {};\nconst JSON: { stringify: (n: number) => string } = { stringify: (n: number): string => \"x\" };\nconst s: string = JSON.stringify(1);\n")
-	if msgs := joinMsgs(errs); !strings.Contains(msgs, "only calls to a function by name are supported yet") {
-		t.Errorf("a program's own JSON: errors = %q, want it treated as the program's", msgs)
-	}
+	// The program's own JSON is called as the property it is
+	// (TestOwnNamesakesAreValues, callvalue_test.go).
 }

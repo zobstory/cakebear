@@ -92,8 +92,13 @@ func (l *lowerer) slotType(n *ast.Node) ir.Type {
 	return t
 }
 
-// contextualType is the checker's type for the slot n fills, or nil.
+// contextualType is the checker's type for the slot n fills, or nil. The
+// value a literal spreads fills none: the checker gives it the literal's,
+// which it fills a property at a time (spreadvalue.go).
 func (l *lowerer) contextualType(n *ast.Node) *checker.Type {
+	if spreadSource(n) {
+		return nil
+	}
 	return l.checker.GetContextualType(n, checker.ContextFlagsNone)
 }
 

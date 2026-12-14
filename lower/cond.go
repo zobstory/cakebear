@@ -206,6 +206,19 @@ func (l *lowerer) chain(n *ast.Node) ir.Expr {
 		}
 		return nil
 	}
+	if t == ir.Invalid && l.voidCall(n) { // callvalue.go
+		// `f?.(x)` for an f that returns nothing: f called, where there
+		// is one, and nothing done where there isn't.
+		return l.hold(h, func(held func() ir.Expr) ir.Expr {
+			l.held[head] = &ir.Unwrap{Value: held(), Typ: *ht.Elem, Span: h.ExprSpan()}
+			inner := l.exprOf(n)
+			if inner == nil {
+				return nil
+			}
+			empty := &ir.IsEmpty{Value: held(), Undefined: true, Null: true, Span: l.span(head)}
+			return &ir.Cond{Test: &ir.Unary{Op: ir.OpNot, Operand: empty, Typ: ir.Boolean, Span: empty.Span}, Then: inner, Typ: ir.Void, Span: l.span(n)}
+		})
+	}
 	if t.Kind != ir.KindMaybe && t != ir.Unknown {
 		l.failf(n, "this optional chain has a type the backend cannot represent yet%s", l.reason())
 		return nil

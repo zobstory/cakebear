@@ -1,0 +1,30 @@
+3 add
+7
+12
+[ 7, 10 ] {"name":"add"} [{"name":"add"},{"name":"mul"}]
+11
+[ 'got a' ] 7
+[ 'got b' ]
+8 [ 3, 4 ] 15 2
+101 201
+1 11
+8 -4 10 2
+arg evaluated
+[ 'TypeError', 'hs.nope is not a function' ]
+arg evaluated
+hs[zz] is not a function
+hs[(zz + "x")] is not a function
+o.f is not a function
+o.d.two words is not a function
+tableOf(...).absent is not a function
+undefined undefined
+3 6
+2
+[ 'y' ]
+3
+[
+  '{"a":1,"hs":{}}',
+  '[null,null]',
+  '{"d":{}}',
+  '{\n  "nested": {\n    "deep": {}\n  }\n}'
+]

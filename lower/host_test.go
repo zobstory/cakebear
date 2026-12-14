@@ -140,9 +140,6 @@ const n: number = createServer(() => {});
 		{"user class with end", `class Mine { end(chunk?: string): Mine { return this; } }
 function use(m: Mine): void { m.end("x"); }
 `, "parameter m has a type the backend cannot represent yet"},
-		{"user interface named ServerResponse", `interface ServerResponse { end(chunk?: string): void; }
-function use(r: ServerResponse): void { r.end("x"); }
-`, "parameter r has a type the backend cannot represent yet"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()

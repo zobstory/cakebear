@@ -81,7 +81,7 @@ func (l *lowerer) closure(n *ast.Node) ir.Expr {
 	// Prefer the signature the surrounding code expects. TypeScript accepts a
 	// literal whose own signature merely fits the slot; Go needs it identical.
 	var slot *ir.Signature
-	if ctx := l.checker.GetContextualType(n, checker.ContextFlagsNone); ctx != nil {
+	if ctx := l.contextualType(n); ctx != nil {
 		if s := l.typeFromType(ctx); s.Kind == ir.KindFunc {
 			slot = s.Sig
 		}
@@ -98,7 +98,7 @@ func (l *lowerer) closureFor(n *ast.Node, own, slot *ir.Signature, drop bool) ir
 		if !l.fitsSlot(n, own, slot) {
 			return nil
 		}
-		if ctx := l.checker.GetContextualType(n, checker.ContextFlagsNone); ctx != nil {
+		if ctx := l.functionSlot(n); ctx != nil { // callvalue.go
 			src := l.checker.GetTypeAtLocation(n)
 			if why := l.readonlyFlow(src, ctx, nil); why != "" {
 				l.failReadonlyFlow(n, src, ctx, why)
@@ -143,7 +143,7 @@ func (l *lowerer) closureFor(n *ast.Node, own, slot *ir.Signature, drop bool) ir
 			})
 		}
 	})
-	if !boxedOK {
+	if !boxedOK || slot != nil && !l.returnsFit(n, lit, own, slot) {
 		return nil
 	}
 	lit.Captures = l.captures(n)
@@ -220,12 +220,28 @@ func (l *lowerer) fitsSlot(n *ast.Node, own, slot *ir.Signature) bool {
 		l.failf(n, "this function returns nothing where unknown is expected, which is not supported yet; return a value")
 		return false
 	}
-	if slot.Result != ir.Void && slot.Result != ir.Unknown && !own.Result.Equal(slot.Result) {
+	return true
+}
+
+// returnsFit checks the body of lit, lowered from n with slot's signature
+// where its own result is another type: each value it returns must have
+// come out as the slot's. One does where its expression takes the slot's
+// type from context, as a literal of an object with an optional property
+// left out does, or a value wrapped or widened into the slot; a value held
+// as another type, or one the literal's own annotation types, doesn't.
+func (l *lowerer) returnsFit(n *ast.Node, lit *ir.FuncLit, own, slot *ir.Signature) bool {
+	if slot.Result == ir.Void || slot.Result == ir.Unknown || own.Result.Equal(slot.Result) {
+		return true
+	}
+	want, fits := returnedType(slot.Result, lit.Async), true
+	eachReturn(lit.Body, func(r *ir.Return) {
+		fits = fits && (r.Value == nil || r.Value.ExprType().Equal(want))
+	})
+	if !fits {
 		l.failf(n, "this function returns %s where %s is expected; converting between them is not supported yet",
 			own.Result, slot.Result)
-		return false
 	}
-	return true
+	return fits
 }
 
 // closureBody lowers a block body, or a concise one such as `x => x + 1`.

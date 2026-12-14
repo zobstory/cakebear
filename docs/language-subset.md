@@ -17,7 +17,8 @@ annotations; function declarations with typed parameters and return; arithmetic
 (`+`, `-`, `*`, `/` and `%`, which is `math.Mod`, Node's to the bit);
 string concatenation with `+` when both operands are strings; comparisons;
 `===`/`!==`; `&&`/`||`/`!`; unary minus; `if`/`else`; `while`; `return`;
-`console.log` on one primitive argument; calls to a function by name;
+`console.log` on one primitive argument; calls to a function by name (and of a
+function a property or a dictionary holds since S2 step 6, below);
 arrow functions and anonymous function expressions as values, with
 function-typed parameters, variables and results; `import` from `node:http`
 or `http` (named, renamed or namespace), and the members its bundled
@@ -123,8 +124,10 @@ another, even where TypeScript allows an object with more fields. Refused by
 name: an index signature beside named properties (a dictionary since S2
 step 1, below), unions (but for
 M5's maybes, and of objects since S2 step 4, below), intersections (but of
-object types and brands since S2 step 5, below), classes, methods and accessors, computed, numeric and
-integer-like keys, `__proto__`, spread (but for M5's conditional spread),
+object types and brands since S2 step 5, below), classes, accessors (a method is a property holding a function since S2
+step 6, below), computed, numeric and
+integer-like keys, `__proto__`, spread (but for M5's conditional spread,
+and a value's since S2 step 6),
 and `console.log` of a value holding a function (a Go
 func has no name to print).
 
@@ -277,7 +280,7 @@ value as a condition and under `!`, `||` and `&&` on values that aren't
 booleans, `filter(Boolean)` and Boolean as any callback, and conditional
 spread of object literals, `...(c && { k: v })` and `...(c ? { … } : { … })`.
 Refused by name: a callback testing its result's truthiness,
-`xs.filter((x) => x)` (write `!!x`, or pass Boolean), any other spread, a
+`xs.filter((x) => x)` (write `!!x`, or pass Boolean), any other spread (a value's lowers since S2 step 6, below), a
 key a spread and the literal both set, more than 4 conditional spreads in
 one literal, and a spread whose test TypeScript knows always holds.
 
@@ -382,11 +385,10 @@ Since S2 step 1 (`lower/dict.go`, `backend/runtime/dict.go`), dictionaries:
 
 Refused by name: named properties beside an index signature, two index
 signatures, a symbol or template-pattern key type, a dictionary type that
-holds itself, a spread into a dictionary's literal and `__proto__: v` in
-one, `d.toString` and every object's other members read by dot, `join`
-over dictionaries, calling a function straight from a read (`d[k](x)`:
-hold it in a const first, and test the key with `in`, since a missing one
-stops the program there). Of Object's statics: `Object.values`,
+holds itself, `__proto__: v` in a dictionary's literal (a spread into one
+lowers since S2 step 6, below), `d.toString` and every object's other
+members read by dot, and `join` over dictionaries (`d[k](x)` is a call
+since S2 step 6). Of Object's statics: `Object.values`,
 `entries` and `hasOwn` of an object that isn't a dictionary, and every
 other static (`assign`, `freeze`, …).
 
@@ -522,6 +524,54 @@ that would name a readonly value as a mutable one, an object's property,
 an array or a tuple: a cast is the one flow where TypeScript lets an
 array's `readonly` go, and it would make a frozen const writable.
 
+Since S2 step 6 (`lower/callvalue.go`, `lower/spreadvalue.go`), functions
+in properties and object spread:
+- a call of any function that is a value where the call is: a property's,
+  `o.f(x)`, a dictionary's, `handlers[k](x)`, an element's, `fs[i](x)`, a
+  call's result, `make()(x)`, and a function literal's, `((x) => x + 1)(1)`.
+  The function is read before the arguments are evaluated, as in Node;
+- a call of a function that may be missing, where TypeScript lets the
+  program call it: a dictionary's read, an optional property narrowed or
+  asserted. One that turns out null or undefined throws Node's TypeError
+  once the arguments have run, `handlers[k] is not a function`, which a
+  `try` catches; `o.f?.(x)` calls f where there is one, as a value or as a
+  statement of a function that returns nothing;
+- a method signature in the program's own type, `interface Svc { get(k:
+  string): string }`, which is a property holding a function, and a method
+  written in a literal, `{ get(k) { … } }`, which is that function;
+- `JSON.stringify` of an object or a dictionary holding a function, which
+  leaves the property out, and of an array holding one, which writes
+  `null`, both as Node;
+- a function literal filling a slot whose result its returned expressions
+  take from context: `(p) => ({ status: 200, body: p })` where the result
+  has an optional property the literal leaves out;
+- a literal spreading a value, `{ ...a, x: 1, ...b }`, into a known shape:
+  the properties in the order Node gives them, a key's place where it was
+  first set and its value the last set; the source's own properties, so an
+  optional one it lacks sets nothing; a source that is null or undefined
+  spreads nothing; the source may be any expression, read once, and
+  `...(c ? v : undefined)`, `...(v ?? w)` and conditional spreads of
+  literals beside it;
+- a literal spreading dictionaries of its own type, with entries around
+  them, and an object's properties into a dictionary whose value type
+  they have.
+
+Refused by name: `this`, anywhere (nothing has a receiver until S5's
+classes: name the object instead); a method of a type declared outside
+the program, and a call of a library's member lowering has no code for; an
+optional method in a literal; `JSON.stringify` of a function alone, and
+`console.log` of a value holding one; a spread of a value with a property
+the literal's type lacks (`{ ...p3 }` as a P: list the properties to
+copy), since an object has exactly the properties of its type; a literal
+whose spreads may leave a required property unset, where TypeScript knows
+more than the types say; a spread of a union's value (narrow it first), of
+`c && v` for a v that is no literal (write `...(c ? v : undefined)`), of an
+array, of a dictionary into an object or into a dictionary of another
+type, and one that would name a readonly value mutable. In a request
+handler, a table of functions created outside it, even a readonly one (a
+function's captures can change: step 7's), and a spread of a shared object
+that isn't frozen.
+
 Names TypeScript allows and Go doesn't are escaped (`backend/mangle.go`):
 `$`, combining marks (an `é` written as `e` and U+0301), the joiners U+200C
 and U+200D, and letter-numbers such as `Ⅻ`. A name holding any of them
@@ -534,7 +584,7 @@ Not yet: mixed-type `+`, RegExp, `var`, loose equality, classes,
 generics, imports from anything but `node:http` and the program's own
 modules, `for…in`, `do…while`, bitwise operators, `**` (it waits
 for `Math`, since Go's `math.Pow` differs from V8's in the last bit);
-calling anything but a name or a `node:http` member (`f()()`); named function
+calling a library's member lowering has no code for (`Math.random()`); named function
 expressions; rest parameters; overloaded or
 generic function types; `===` or `console.log` on a function, a host value or
 a promise; the standard library's other globals (`NaN`, `Math`,

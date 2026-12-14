@@ -100,8 +100,11 @@ func (l *lowerer) shapeOf(t *checker.Type) (ir.Type, string) {
 			return ir.Invalid, "a property named by a symbol (`" + c.SymbolToString(prop) + "`) is not supported yet"
 		}
 		switch {
-		case flags&ast.SymbolFlagsMethod != 0:
-			return ir.Invalid, "method `" + name + "` is not supported yet; a property holding an arrow function is"
+		case flags&ast.SymbolFlagsMethod != 0 && declaredOutside(prop):
+			// A method of the program's own type is a property holding a
+			// function (callvalue.go). A library's has an implementation
+			// cakebear would have to supply.
+			return ir.Invalid, "method `" + name + "` of a type declared outside the program is not supported yet"
 		case flags&ast.SymbolFlagsAccessor != 0:
 			return ir.Invalid, "accessor `" + name + "` is not supported yet"
 		}
@@ -140,10 +143,7 @@ func (l *lowerer) shapeOf(t *checker.Type) (ir.Type, string) {
 // shorthand `k`.
 func (l *lowerer) literalField(p *ast.Node, shape *ir.Shape) (ir.FieldInit, bool) {
 	switch p.Kind {
-	case ast.KindPropertyAssignment, ast.KindShorthandPropertyAssignment:
-	case ast.KindMethodDeclaration:
-		l.failf(p, "a method in an object literal is not supported yet; use a property holding an arrow function")
-		return ir.FieldInit{}, false
+	case ast.KindPropertyAssignment, ast.KindShorthandPropertyAssignment, ast.KindMethodDeclaration:
 	default:
 		l.failf(p, "%s in an object literal is not supported yet", describeKind(p.Kind))
 		return ir.FieldInit{}, false
@@ -158,15 +158,32 @@ func (l *lowerer) literalField(p *ast.Node, shape *ir.Shape) (ir.FieldInit, bool
 		return ir.FieldInit{}, false
 	}
 	var value ir.Expr
-	if p.Kind == ast.KindShorthandPropertyAssignment {
+	switch p.Kind {
+	case ast.KindShorthandPropertyAssignment:
 		value = l.fitField(p, l.shorthand(p), shape.Fields[i].Type)
-	} else {
+	case ast.KindMethodDeclaration:
+		if value = l.method(p, shape.Fields[i].Type); value != nil { // callvalue.go
+			value = intoMaybe(value, shape.Fields[i].Type)
+		}
+	default:
 		value = l.expr(p.AsPropertyAssignment().Initializer)
 	}
 	if value == nil {
 		return ir.FieldInit{}, false
 	}
 	return ir.FieldInit{Field: i, Value: value, Span: l.span(p)}, true
+}
+
+// declaredOutside reports whether prop, a type's member, is declared in a
+// declaration file: a library's, a package's, or the program's own ambient
+// one, none of which holds the code behind it.
+func declaredOutside(prop *ast.Symbol) bool {
+	for _, d := range prop.Declarations() {
+		if file := ast.GetSourceFileOfNode(d); file != nil && file.IsDeclarationFile {
+			return true
+		}
+	}
+	return false
 }
 
 // keyRefusal says why name can't be a property's name in M4, or returns "".
@@ -225,14 +242,23 @@ func (l *lowerer) objectLit(n *ast.Node) ir.Expr {
 		}
 	}
 	if t.Kind != ir.KindObject {
-		t = l.typeOf(n)
+		if t = l.typeOf(n); t.Kind == ir.KindDict {
+			return l.dictLit(n, t) // its own type, a spread of dictionaries
+		}
 	}
 	if t.Kind != ir.KindObject {
+		if t.Kind == ir.KindUnion && spreadsValue(n.AsObjectLiteralExpression().Properties.Nodes) {
+			l.failf(n, "a literal spreading a union's value is not supported yet: narrow it to one member first")
+			return nil
+		}
 		l.failf(n, "this object literal has a type the backend cannot represent yet%s", l.reason())
 		return nil
 	}
 	shape := t.Shape
 	props := n.AsObjectLiteralExpression().Properties.Nodes
+	if spreadsValue(props) {
+		return l.spreadObject(n, t, props) // spreadvalue.go
+	}
 	if slices.ContainsFunc(props, func(p *ast.Node) bool { return p.Kind == ast.KindSpreadAssignment }) {
 		return l.spreadLit(n, t, props) // spread.go
 	}
@@ -354,7 +380,7 @@ func (l *lowerer) exact(n *ast.Node, v ir.Expr) bool {
 	if !holdsObject(t, nil) {
 		return true
 	}
-	ct := l.checker.GetContextualType(n, checker.ContextFlagsNone)
+	ct := l.contextualType(n)
 	if ct == nil {
 		return true
 	}
