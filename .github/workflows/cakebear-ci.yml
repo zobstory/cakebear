@@ -125,7 +125,7 @@ jobs:
           echo "empty=$([ -z "$pkgs" ] && echo true || echo false)" >>"$GITHUB_OUTPUT"
       - name: golangci-lint
         if: steps.pkgs.outputs.empty == 'false'
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
           # Pinned so CI lints with what gets run locally. It must be built
           # with a Go at least as new as go.mod's, or it refuses to load the
